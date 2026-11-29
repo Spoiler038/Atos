@@ -1485,7 +1485,6 @@ function switchView(view) {
     openWeekDay = null; 
     renderCalendar();
   }
-  if (view === 'schedule') { openWeekDay = null; renderCalendar(); }
   if (view === 'tasks') renderTasks();
   if (view === 'horses') renderHorsesView();
   if (view === 'admin') renderAdmin();
@@ -1637,8 +1636,11 @@ function renderCalendar() {
       };
     });
     
-    area.querySelectorAll('.lesson').forEach(el => {
-      el.onclick = (e) => { e.stopPropagation(); openLessonModal(el.dataset.lesson); };
+        area.querySelectorAll('.lesson').forEach(el => {
+      el.onclick = (e) => { 
+        e.stopPropagation(); 
+        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson); 
+      };
     });
 
   } else {
@@ -1651,8 +1653,10 @@ function renderCalendar() {
       ${dayLessons.length ? dayLessons.map(lessonRow).join('') : '<div class="empty">На этот день тренировок нет</div>'}
     </div></div>`;
     
-    area.querySelectorAll('.lesson').forEach(el => {
-      el.onclick = () => openLessonModal(el.dataset.lesson);
+        area.querySelectorAll('.lesson').forEach(el => {
+      el.onclick = () => { 
+        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson); 
+      };
     });
   }
 }
@@ -1673,6 +1677,9 @@ $('#lessonCancel').addEventListener('click', closeLessonModal);
 $('#lessonModal').addEventListener('click', (e) => { if (e.target.id === 'lessonModal') closeLessonModal(); });
 
 function openLessonModal(lessonId) {
+  if (currentUser.role !== 'owner') {
+    return toast('Редактировать может только владелец', false);
+  }
   editingLessonId = lessonId || null;
   const l = lessonId ? state.lessons.find(x => x.id === lessonId) : null;
   $('#lessonModalTitle').textContent = l ? 'Редактировать тренировку' : 'Новая тренировка';
@@ -2005,19 +2012,25 @@ function assignStaffToTask(staffId) {
     }
   }
   
-  saveState();
-    // Отправляем пуш сотруднику
+    saveState();
+  
+  // Отправляем пуш сотруднику
   if (staffId) {
+    const manip = state.manipulations[t.phase].find(x => x.id === t.manipId);
+    const lesson = state.lessons.find(l => l.id === t.lessonId);
+    const mName = manip ? manip.name : 'манипуляция';
+    const hName = lesson ? horseName(lesson.horseId) : 'лошадь';
+    
     gasCall({
       action: 'send_push_to_staff',
       staffId: staffId,
       title: 'Новая задача',
-      body: `Вам назначена манипуляция: ${m.name}` // m.name нужно вытащить из контекста
+      body: `Вам назначено: ${mName} (${hName})`
     });
   }
+  
   renderTasks();
   closeAssignModal();
-}
 
 /* ===== ЛОШАДИ ===== */
 function renderHorsesView() {
