@@ -542,7 +542,7 @@
         <button class="btn block" id="addLessonBtn">+ Добавить тренировку</button>
       </div>
 
-            <div class="view" id="viewTasks">
+      <div class="view" id="viewTasks">
         <div class="card">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
             <button id="tasksPrevDate" class="cal-head button" style="width: 36px; height: 36px; border-radius: 10px; font-size: 18px; background: #3a2c20; color: #f5ecd9; border: 1px solid var(--border);">←</button>
@@ -565,32 +565,20 @@
         </div>
       </div>
 
-      <div class="view" id="viewAdmin">
+            <div class="view" id="viewAdmin">
         <div class="card">
           <h2>Сотрудники</h2>
           <div class="row" style="flex-direction: column;">
             <input id="newStaff" placeholder="Имя сотрудника" />
-            <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">   Новый сотрудник создается с ролью «Сотрудник».<br>   Роль можно изменить нажатием на неё в списке ниже. </div>
+            <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">
+              Новый сотрудник создается с ролью «Сотрудник».<br>
+              Роль можно изменить нажатием на неё в списке ниже.
+            </div>
             <input id="newStaffPass" placeholder="Пароль (необязательно)" />
             <button class="btn small" id="addStaffBtn" style="margin-top: 4px;">Добавить</button>
           </div>
           <div id="staffAdminList"></div>
         </div>
-
-      <div class="view" id="viewSettings">
-        <div class="card">
-          <h2>Настройки</h2>
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
-            <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
-            <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
-              <input type="checkbox" id="pushToggle" style="opacity: 0; width: 0; height: 0;">
-              <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a3826; border-radius: 24px; transition: .3s;"></span>
-              <span style="position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
-            </label>
-          </div>
-          <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
-        </div>
-      </div>
 
         <div class="card">
           <h2>Лошади</h2>
@@ -613,20 +601,23 @@
           </div>
           <div id="manipAdminList"></div>
         </div>
-              <div class="card">
-          <h2>Настройки приложения</h2>
+      </div> <!-- Закрывается viewAdmin -->
+
+      <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
+      <div class="view" id="viewSettings">
+        <div class="card">
+          <h2>Настройки</h2>
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
             <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
             <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
               <input type="checkbox" id="pushToggle" style="opacity: 0; width: 0; height: 0;">
               <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a3826; border-radius: 24px; transition: .3s;"></span>
-              <span style="position: absolute; content: ''; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
+              <span style="position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
             </label>
           </div>
-          <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах и выполненных действиях.</div>
+          <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
         </div>
-      </div> <!-- Закрывается viewAdmin -->
-    </div>
+      </div>
     
 
     <nav class="bottom-nav" id="bottomNav">
