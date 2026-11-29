@@ -577,6 +577,21 @@
           <div id="staffAdminList"></div>
         </div>
 
+      <div class="view" id="viewSettings">
+        <div class="card">
+          <h2>Настройки</h2>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
+            <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
+            <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
+              <input type="checkbox" id="pushToggle" style="opacity: 0; width: 0; height: 0;">
+              <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a3826; border-radius: 24px; transition: .3s;"></span>
+              <span style="position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
+            </label>
+          </div>
+          <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
+        </div>
+      </div>
+
         <div class="card">
           <h2>Лошади</h2>
           <div class="row">
@@ -618,7 +633,7 @@
       <button class="nav-btn" data-view="schedule"><span class="ico">📅</span>Расписание</button>
       <button class="nav-btn" data-view="tasks"><span class="ico">✅</span>Задачи</button>
       <button class="nav-btn" data-view="horses"><span class="ico">🐎</span>Лошади</button>
-      <button class="nav-btn" data-view="admin"><span class="ico">⚙️</span>Админ</button>
+      <button class="nav-btn" data-view="admin"><span class="ico">🛠️</span>Админ</button>
     </nav>
   </div>
 
@@ -1435,10 +1450,9 @@ $('#logoutConfirmBtn').addEventListener('click', () => {
 });
 
 function allowedViews(role) {
-  if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin'];
-  if (role === 'trainer') return ['schedule', 'tasks', 'horses'];
-  // Конюх и обычный сотрудник видят только свои задачи и лошадей
-  return ['schedule', 'tasks', 'horses'];  
+  if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
+  if (role === 'trainer') return ['schedule', 'tasks', 'horses', 'settings'];
+  return ['schedule', 'tasks', 'horses', 'settings']; // Конюх и сотрудник
 }
 
 function startApp() {
@@ -1463,10 +1477,21 @@ function switchView(view) {
   $$('.view').forEach(v => v.classList.remove('active'));
   const el = $('#view' + view.charAt(0).toUpperCase() + view.slice(1));
   if (el) el.classList.add('active');
+  if (view === 'schedule') {
+    const isOwner = currentUser.role === 'owner';
+    const addBtn = $('#addLessonBtn');
+    if (addBtn) addBtn.style.display = isOwner ? 'block' : 'none';
+    
+    openWeekDay = null; 
+    renderCalendar();
+  }
   if (view === 'schedule') { openWeekDay = null; renderCalendar(); }
   if (view === 'tasks') renderTasks();
   if (view === 'horses') renderHorsesView();
   if (view === 'admin') renderAdmin();
+    if (view === 'settings') {
+    updatePushToggleState();
+  }
 }
 
 $$('#bottomNav .nav-btn').forEach(b => b.addEventListener('click', () => {
@@ -2090,7 +2115,6 @@ function renderAdmin() {
     state.manipulations[manipPhase] = state.manipulations[manipPhase].filter(x => x.id !== b.dataset.delManip);
     saveState(); renderAdmin();
   });
-  updatePushToggleState();
 }
 
 let currentResetCode = ''; // Переменная для хранения кода
