@@ -823,6 +823,12 @@ let editingLessonId = null;
 
 // --- JSONP-обёртка ---
 async function gasCall(params, timeoutMs = 15000) {
+  // Добавляем токен, если он есть
+  const token = localStorage.getItem('horse_crm_jwt');
+  if (token) {
+    params.token = token;
+  }
+  
   return new Promise((resolve) => {
     const cbName = 'gasCb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const json = JSON.stringify(params);
@@ -1262,9 +1268,15 @@ function loginAs(staffId) {
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
-function doLogin(staffId) {
+async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
+
+  // Запрашиваем токен
+  const { data: tokenData, error } = await gasCall({ action: 'generate_token', staffId });
+  if (!error && tokenData && tokenData.token) {
+    localStorage.setItem('horse_crm_jwt', tokenData.token);
+  }
 
   // Привязываем устройство к сотруднику
   person.device_id = deviceId;
