@@ -2335,6 +2335,7 @@ async function testGasConnection() {
         // Обновляем глобальный state
     state = normalizeState(loadRes);
     saveState(); // сохраняем в кеш
+    renderLogin();
     
     // Перерисовываем интерфейс, только если он уже открыт
     if (currentUser) {
