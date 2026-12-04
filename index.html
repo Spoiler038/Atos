@@ -2421,11 +2421,9 @@ $$('#bottomNav .nav-btn').forEach(b => {
 });
 // Запускаем проверку при старте
 // Ждем загрузки DOM
-document.addEventListener('DOMContentLoaded', async () => {
-  // Сначала загружаем данные (из кеша или GAS)
+(async () => {
   state = await loadState();
   
-  // Привязываем обработчик кнопки "Войти" (на случай, если он не привязался)
   const loginBtn = document.getElementById('loginNameBtn');
   if (loginBtn) {
     loginBtn.addEventListener('click', () => {
@@ -2435,9 +2433,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   
-  // Запускаем синхронизацию с GAS (она обновит state, если нужно)
   testGasConnection();
-});  
+})();  
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
