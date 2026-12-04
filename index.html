@@ -807,7 +807,7 @@ const todayStr = () => ymd(new Date());
 const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
 /* ===== СОСТОЯНИЕ ===== */
-let state = loadState(); // Теперь это безопасно, все функции выше уже объявлены
+let state = {}; // временно пустой объект // Теперь это безопасно, все функции выше уже объявлены
 let currentUser = null;
 let calMode = 'month';
 let calCursor = new Date();
@@ -1248,12 +1248,6 @@ function selectStaff(id, name, roleTitle) {
   $('#staffSelectModal').classList.remove('show');
   unlockScroll();
 }
-
-$('#loginNameBtn').addEventListener('click', () => {
-  if (!state.staff || state.staff.length === 0) return toast('Нет сотрудников');
-  $('#staffSelectModal').classList.add('show');
-  lockScroll();
-});
 
 // Функция входа по ID (используется и для автовхода, и для кнопки)
 function loginAs(staffId) {
@@ -2426,7 +2420,24 @@ $$('#bottomNav .nav-btn').forEach(b => {
   });
 });
 // Запускаем проверку при старте
-testGasConnection();   
+// Ждем загрузки DOM
+document.addEventListener('DOMContentLoaded', async () => {
+  // Сначала загружаем данные (из кеша или GAS)
+  state = await loadState();
+  
+  // Привязываем обработчик кнопки "Войти" (на случай, если он не привязался)
+  const loginBtn = document.getElementById('loginNameBtn');
+  if (loginBtn) {
+    loginBtn.addEventListener('click', () => {
+      if (!state.staff || state.staff.length === 0) return toast('Нет сотрудников');
+      document.getElementById('staffSelectModal').classList.add('show');
+      lockScroll();
+    });
+  }
+  
+  // Запускаем синхронизацию с GAS (она обновит state, если нужно)
+  testGasConnection();
+});  
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
