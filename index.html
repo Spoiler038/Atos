@@ -807,7 +807,7 @@ const todayStr = () => ymd(new Date());
 const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
 /* ===== СОСТОЯНИЕ ===== */
-let state = {}; // временно пустой объект // Теперь это безопасно, все функции выше уже объявлены
+let state = {};
 let currentUser = null;
 let calMode = 'month';
 let calCursor = new Date();
@@ -1231,12 +1231,14 @@ function renderLogin() {
   }
 
   const listBox = $('#staffSelectList');
-  listBox.innerHTML = staffList.map(s => `
-    <button class="btn ghost block" style="text-align: left; justify-content: space-between; padding: 12px; border: 1px solid var(--border);" onclick="selectStaff('${s.id}', '${s.name}', '${ROLES[s.role] ? ROLES[s.role].title : s.role}')">
-      <span>${s.name}</span>
-      <span style="font-size: 12px; color: var(--muted);">${ROLES[s.role] ? ROLES[s.role].title : s.role}</span>
-    </button>
-  `).join('');
+  if (listBox) {
+    listBox.innerHTML = staffList.map(s => `
+      <button class="btn ghost block" style="text-align: left; justify-content: space-between; padding: 12px; border: 1px solid var(--border);" onclick="selectStaff('${s.id}', '${s.name}', '${ROLES[s.role] ? ROLES[s.role].title : s.role}')">
+        <span>${s.name}</span>
+        <span style="font-size: 12px; color: var(--muted);">${ROLES[s.role] ? ROLES[s.role].title : s.role}</span>
+      </button>
+    `).join('');
+  }
 
   $('#loginHint').style.display = staffList.length ? 'none' : 'block';
   $('#loginBtn').disabled = !staffList.length;
