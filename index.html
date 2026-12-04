@@ -464,219 +464,304 @@
     .staff-row:last-child { border-bottom: none; }
   </style>
 </head>
-
-
 <body>
-  <!-- Сплеш -->
-  <div id="splashScreen">
-    <div class="splash-content">
-      <div class="splash-logo">🐎</div>
-      <h1>Конный клуб "Атос"</h1>
-      <p>Проверка сети...</p>
+    
+      <!-- КАСТОМНЫЙ СПЛЕШ-СКРИН -->
+  <div id="splashScreen" style="position:fixed; inset:0; background:#000; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; transition: opacity 0.5s ease;">
+    
+    <!-- Картинки -->
+    <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center;">
+      <!-- Иконка (видна сразу) -->
+      <img id="splashIcon" src="icons/android/icon-192x192.png" style="width: 100px; height: 100px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5)); transition: opacity 0.5s ease;" alt="Загрузка...">
+      
+      <!-- Фото лошади (появится, когда загрузится) -->
+      <img id="splashPhoto" src="icons/splash.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
+    </div>
+
+    <!-- Блок индикатора -->
+    <div style="position:absolute; bottom: 15%; width: 80%; max-width: 300px; text-align: center; z-index: 10;">
+      <!-- Полоска -->
+      <div style="width: 100%; height: 6px; background: rgba(245, 236, 217, 0.2); border-radius: 3px; overflow: hidden; margin-bottom: 12px;">
+        <div id="splashProgressBar" style="width: 5%; height: 100%; background: #b45309; transition: width 0.4s ease-out;"></div>
+      </div>
+      <!-- Текст статуса -->
+      <div id="splashStatusText" style="font-family: system-ui; font-size: 13px; color: #b8a68a; text-shadow: 0 1px 3px rgba(0,0,0,0.8);">Проверка сети...</div>
     </div>
   </div>
+  <div id="toast" class="toast"></div>
 
-  <!-- Экран входа -->
-  <div id="loginScreen" style="display:none;">
-    <div class="login-container">
-      <h1>Вход</h1>
-      <div class="login-form">
+    <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
+        <div style="text-align:center;margin-bottom:24px;">
+      <img src="icons/android/icon-192x192.png" alt="Логотип клуба" style="width: 96px; height: 96px; margin-bottom: 12px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));">
+      <h1 style="font-family: 'Lobster', cursive; font-size: 2rem; margin: 0 0 4px; color: #f4e3ad;">Конный клуб "Атос"</h1>
+      </div>
+    <div class="card">
+      <h2>Вход</h2>
+            <div class="field">
         <label>Представьтесь</label>
-        <select id="loginSelect">
-          <option value="">Выберите из списка...</option>
-        </select>
-        <button id="loginBtn" class="btn-primary">Войти</button>
-        <p class="login-hint">Сначала добавьте сотрудников в админ-режиме.</p>
+        <div id="loginNameBtn" style="background: var(--input-bg); border: 1px solid var(--border); padding: 11px 12px; border-radius: 12px; color: var(--text); font-size: 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+          <span id="selectedStaffName">Выберите из списка...</span>
+          <span style="color: var(--muted); font-size: 12px;">▼</span>
+        </div>
       </div>
+      <button class="btn block" id="loginBtn" style="margin-top:8px;">Войти</button>
+      <div class="empty" id="loginHint">Сначала добавьте сотрудников в админ-режиме.</div>
     </div>
   </div>
 
-  <!-- Приложение -->
   <div class="app" id="appScreen" style="display:none;">
-    <header class="app-header">
-      <button id="menuBtn" class="icon-btn">☰</button>
-      <h1>Конный клуб</h1>
-      <button id="refreshBtn" class="icon-btn">🔄</button>
-    </header>
-
-    <div class="view-switcher">
-      <button class="view-btn active" data-view="month">Месяц</button>
-      <button class="view-btn" data-view="week">Неделя</button>
-      <button class="view-btn" data-view="day">День</button>
+    <div class="topbar">
+      <h1 id="topTitle" style="font-family: 'Lobster', cursive; font-size: 1.2rem; color: #f4e3ad;">Конный клуб</h1>
+      <span class="role-badge" id="topRole">—</span>
+      <button class="sync-btn" id="syncBtn" title="Синхронизация">
+        <svg id="syncIcon" viewBox="0 0 24 24" width="22" height="22" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6 15.5"/>
+          <path d="M12 12v6"/>
+          <path d="M9.5 15.5 12 18l2.5-2.5"/>
+        </svg>
+      </button>
+      <button class="logout" id="logoutBtn" title="Выйти">⎋</button>
     </div>
 
-    <div class="date-nav">
-      <button id="prevBtn" class="icon-btn">←</button>
-      <span id="dateLabel"></span>
-      <button id="nextBtn" class="icon-btn">→</button>
-    </div>
-
-    <button id="addLessonBtn" class="btn-primary">+ Добавить тренировку</button>
-
-    <div class="content-area">
-      <div id="calendarView"></div>
-      <div id="tasksView" style="display:none;">
-        <h2>Задачи</h2>
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="before">До тренировки</button>
-          <button class="tab-btn" data-tab="after">После тренировки</button>
+    <div class="content">
+      <div class="view" id="viewSchedule">
+        <div class="card">
+          <div class="cal-head">
+            <button id="calPrev">←</button>
+            <div class="title" id="calTitle">—</div>
+            <button id="calNext">→</button>
+          </div>
+          <div class="cal-modes">
+            <button data-mode="month" class="active">Месяц</button>
+            <button data-mode="week">Неделя</button>
+            <button data-mode="day">День</button>
+          </div>
+          <div id="calendarArea"></div>
         </div>
-        <div id="tasksList"></div>
+        <button class="btn block" id="addLessonBtn">+ Добавить тренировку</button>
       </div>
-      <div id="horsesView" style="display:none;">
-        <h2>Лошади манипуляции на сегодня</h2>
-        <div id="horsesList"></div>
-      </div>
-      <div id="adminView" style="display:none;">
-        <h2>Сотрудники</h2>
-        <p class="hint">Новый сотрудник создается с ролью «Сотрудник». Роль можно изменить нажатием на неё в списке ниже.</p>
-        <div id="staffList"></div>
-        <button id="addStaffBtn" class="btn-primary">Добавить</button>
-      </div>
-      <div id="settingsView" style="display:none;">
-        <h2>Настройки</h2>
-        <div class="settings-item">
-          <label>🔔 Пуш-уведомления</label>
-          <p>Включите, чтобы получать уведомления о назначенных задачах.</p>
-          <button id="enableNotificationsBtn" class="btn-secondary">Включить</button>
+
+      <div class="view" id="viewTasks">
+        <div class="card">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <button id="tasksPrevDate" class="cal-head button" style="width: 36px; height: 36px; border-radius: 10px; font-size: 18px; background: #3a2c20; color: #f5ecd9; border: 1px solid var(--border);">←</button>
+            <h2 style="margin: 0; font-size: 15px; text-align: center; color: #fbead0;">Задачи <span class="sub" id="tasksDateLabel" style="display: block; font-size: 12px; font-weight: 400; color: var(--muted);">—</span></h2>
+            <button id="tasksNextDate" class="cal-head button" style="width: 36px; height: 36px; border-radius: 10px; font-size: 18px; background: #3a2c20; color: #f5ecd9; border: 1px solid var(--border);">→</button>
+          </div>
+          
+          <div class="tabs-inline" id="tasksPhaseTabs">
+            <button data-phase="pre" class="active">До тренировки</button>
+            <button data-phase="post">После тренировки</button>
+          </div>
+          <div id="tasksList"></div>
         </div>
       </div>
-    </div>
 
+      <div class="view" id="viewHorses">
+        <div class="card">
+          <h2>Лошади <span class="sub">манипуляции на сегодня</span></h2>
+          <div id="horsesList"></div>
+        </div>
+      </div>
+
+      <div class="view" id="viewAdmin">
+        <div class="card">
+          <h2>Сотрудники</h2>
+          <div class="row" style="flex-direction: column;">
+            <input id="newStaff" placeholder="Имя сотрудника" />
+            <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">
+              Новый сотрудник создается с ролью «Сотрудник».<br>
+              Роль можно изменить нажатием на неё в списке ниже.
+            </div>
+            <input id="newStaffPass" placeholder="Пароль (необязательно)" />
+            <button class="btn small" id="addStaffBtn" style="margin-top: 4px;">Добавить</button>
+          </div>
+          <div id="staffAdminList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Лошади</h2>
+          <div class="row">
+            <input id="newHorse" placeholder="Кличка" />
+            <button class="btn small" id="addHorseBtn">Добавить</button>
+          </div>
+          <div id="horseAdminList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Манипуляции <span class="sub">чек-лист до/после</span></h2>
+          <div class="tabs-inline" id="manipPhaseTabs">
+            <button data-phase="pre" class="active">До</button>
+            <button data-phase="post">После</button>
+          </div>
+          <div class="row">
+            <input id="newManip" placeholder="Название манипуляции" />
+            <button class="btn small" id="addManipBtn">Добавить</button>
+          </div>
+          <div id="manipAdminList"></div>
+        </div>
+        </div>
+      
     <nav class="bottom-nav" id="bottomNav">
-      <button class="nav-btn active" data-view="calendar">📅<span>Расписание</span></button>
-      <button class="nav-btn" data-view="tasks">✅<span>Задачи</span></button>
-      <button class="nav-btn" data-view="horses">🐎<span>Лошади</span></button>
-      <button class="nav-btn" data-view="admin">⚙️<span>Админ</span></button>
-      <button class="nav-btn" data-view="settings">🛠️<span>Настройки</span></button>
+      <button class="nav-btn" data-view="schedule"><span class="ico">📅</span>Расписание</button>
+      <button class="nav-btn" data-view="tasks"><span class="ico">✅</span>Задачи</button>
+      <button class="nav-btn" data-view="horses"><span class="ico">🐎</span>Лошади</button>
+      <button class="nav-btn" data-view="admin"><span class="ico">⚙️</span>Админ</button>
+      <button class="nav-btn" data-view="settings"><span class="ico">🛠️</span>Настройки</button>
     </nav>
-  </div> <!-- ← ВАЖНО: appScreen закрывается ЗДЕСЬ, ДО модалок -->
+        
+      </div> <!-- Закрывается viewAdmin -->
 
-  <!-- ВСЕ МОДАЛКИ (вне appScreen) -->
+     
+  
+
+     <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
+      <div class="view" id="viewSettings">
+        <div class="card">
+          <h2>Настройки</h2>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
+            <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
+            <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
+              <input type="checkbox" id="pushToggle" style="opacity: 0; width: 0; height: 0;">
+              <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a3826; border-radius: 24px; transition: .3s;"></span>
+              <span style="position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
+            </label>
+          </div>
+          <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
+        </div>
+      </div>
+
   <div class="overlay" id="lessonModal">
-    <div class="modal">
-      <h2>Новая тренировка</h2>
-      <div class="form-group">
+    <div class="sheet">
+      <h3 id="lessonModalTitle">Новая тренировка</h3>
+      <div class="field">
         <label>Дата</label>
-        <input type="date" id="lessonDate">
+        <input type="date" id="lessonDate" />
       </div>
-      <div class="form-group">
+      <div class="field">
         <label>Время</label>
-        <input type="time" id="lessonTime">
+        <input type="time" id="lessonTime" />
       </div>
-      <div class="form-group">
+      <div class="field">
         <label>Лошадь</label>
         <select id="lessonHorse"></select>
       </div>
-      <div class="form-group">
+      <div class="field">
         <label>Тренер</label>
         <select id="lessonTrainer"></select>
       </div>
-      <div class="form-group">
+      <div class="field">
         <label>Ученик</label>
-        <select id="lessonStudent"></select>
+        <input type="text" id="lessonStudent" placeholder="Имя ученика" />
       </div>
-      <div class="form-group">
+      <div class="field">
         <label>Длительность, мин</label>
-        <input type="number" id="lessonDuration" value="60">
+        <input type="number" id="lessonDuration" value="60" min="30" step="15" />
       </div>
-      <div class="modal-actions">
-        <button id="cancelLessonBtn" class="btn-secondary">Отмена</button>
-        <button id="saveLessonBtn" class="btn-primary">Сохранить</button>
-        <button id="deleteLessonBtn" class="btn-danger" style="display:none;">Удалить тренировку</button>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="lessonCancel">Отмена</button>
+        <button class="btn" id="lessonSave">Сохранить</button>
       </div>
+      <button class="btn danger block" id="lessonDelete" style="display:none;margin-top:8px;">Удалить тренировку</button>
     </div>
   </div>
 
+    <!-- МОДАЛКА ВВОДА ПАРОЛЯ -->
   <div class="overlay center-modal" id="passwordModal">
-    <div class="modal">
-      <h2>Вход в систему</h2>
-      <div class="form-group">
-        <label>Сотрудник</label>
-        <input type="text" id="passwordName" readonly>
+    <div class="sheet">
+      <h3>Вход в систему</h3>
+      <div class="field">
+        <label id="passLoginName">Сотрудник</label>
+        <input type="password" id="loginPassword" placeholder="Введите пароль" style="letter-spacing: 2px;" />
       </div>
-      <div class="form-group">
-        <label>Пароль</label>
-        <input type="password" id="passwordInput">
-      </div>
-      <div class="modal-actions">
-        <button id="cancelPasswordBtn" class="btn-secondary">Отмена</button>
-        <button id="confirmPasswordBtn" class="btn-primary">Войти</button>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="passCancelBtn">Отмена</button>
+        <button class="btn" id="passSubmitBtn">Войти</button>
       </div>
     </div>
   </div>
 
+    <!-- МОДАЛКА ВЫХОДА -->
   <div class="overlay" id="logoutModal">
-    <div class="modal">
-      <h2>Выход из системы</h2>
-      <p>Вы уверены, что хотите выйти?</p>
-      <p>Устройство будет отвязано, и для входа снова потребуется пароль.</p>
-      <div class="modal-actions">
-        <button id="cancelLogoutBtn" class="btn-secondary">Отмена</button>
-        <button id="confirmLogoutBtn" class="btn-danger">Выйти</button>
+    <div class="sheet">
+      <h3>Выход из системы</h3>
+      <div class="field" style="text-align: center; margin-bottom: 20px;">
+        Вы уверены, что хотите выйти?<br>
+        <span style="font-size: 12px; color: var(--muted);">Устройство будет отвязано, и для входа снова потребуется пароль.</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="logoutCancelBtn">Отмена</button>
+        <button class="btn danger" id="logoutConfirmBtn">Выйти</button>
       </div>
     </div>
   </div>
 
+    <!-- МОДАЛКА ВЫБОРА СОТРУДНИКА -->
   <div class="overlay center-modal" id="staffSelectModal">
-    <div class="modal">
-      <h2>Кто вы?</h2>
-      <div id="staffSelectList"></div>
-      <div class="modal-actions">
-        <button id="cancelStaffSelectBtn" class="btn-secondary">Отмена</button>
-      </div>
+    <div class="sheet">
+      <h3>Кто вы?</h3>
+      <div id="staffSelectList" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
+      <button class="btn ghost block" onclick="document.getElementById('staffSelectModal').classList.remove('show'); unlockScroll();">Отмена</button>
     </div>
   </div>
 
+    <!-- МОДАЛКА ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ -->
   <div class="overlay" id="updateModal">
-    <div class="modal">
-      <h2>Доступно обновление</h2>
-      <p>Вышла новая версия приложения.</p>
-      <p>Перезагрузить сейчас, чтобы применить изменения?</p>
-      <div class="modal-actions">
-        <button id="laterUpdateBtn" class="btn-secondary">Позже</button>
-        <button id="confirmUpdateBtn" class="btn-primary">Обновить</button>
+    <div class="sheet">
+      <h3>Доступно обновление</h3>
+      <div class="field" style="text-align: center; margin-bottom: 20px;">
+        Вышла новая версия приложения.<br>
+        <span style="font-size: 12px; color: var(--muted);">Перезагрузить сейчас, чтобы применить изменения?</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="updateCancelBtn">Позже</button>
+        <button class="btn" id="updateConfirmBtn">Обновить</button>
       </div>
     </div>
   </div>
 
+    <!-- МОДАЛКА НАЗНАЧЕНИЯ ИСПОЛНИТЕЛЯ -->
   <div class="overlay center-modal" id="assignModal">
-    <div class="modal">
-      <h2>Назначить исполнителя</h2>
-      <div id="assignList"></div>
-      <div class="modal-actions">
-        <button id="cancelAssignBtn" class="btn-secondary">Отмена</button>
-      </div>
+    <div class="sheet">
+      <h3>Назначить исполнителя</h3>
+      <div id="assignStaffList" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
+      <button class="btn ghost block" onclick="closeAssignModal()">Отмена</button>
     </div>
   </div>
 
+      <!-- МОДАЛКА УДАЛЕНИЯ ТРЕНИРОВКИ -->
   <div class="overlay center-modal" id="deleteLessonModal">
-    <div class="modal">
-      <h2>⚠️ Удалить тренировку?</h2>
-      <p>Вы уверены, что хотите удалить эту тренировку и все связанные с ней задачи?</p>
-      <p>Это действие нельзя отменить.</p>
-      <div class="modal-actions">
-        <button id="cancelDeleteLessonBtn" class="btn-secondary">Отмена</button>
-        <button id="confirmDeleteLessonBtn" class="btn-danger">Удалить</button>
+    <div class="sheet">
+      <h3 style="color: #ef4444;">⚠️ Удалить тренировку?</h3>
+      <div class="field" style="text-align: center; margin-bottom: 20px;">
+        Вы уверены, что хотите удалить эту тренировку и все связанные с ней задачи?<br>
+        <span style="font-size: 12px; color: var(--muted);">Это действие нельзя отменить.</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="deleteLessonCancel">Отмена</button>
+        <button class="btn danger" id="deleteLessonConfirm">Удалить</button>
       </div>
     </div>
   </div>
 
+      <!-- МОДАЛКА КОДА СБРОСА -->
   <div class="overlay center-modal" id="resetCodeModal">
-    <div class="modal">
-      <h2>Код для сброса пароля</h2>
-      <p>Передайте этот код сотруднику <span id="resetCodeName"></span>.</p>
-      <p>Без него создать новый пароль невозможно.</p>
-      <div class="code-display" id="resetCode"></div>
-      <div class="modal-actions">
-        <button id="cancelResetCodeBtn" class="btn-secondary">Отмена</button>
-        <button id="shareCodeBtn" class="btn-primary">Поделиться</button>
+    <div class="sheet">
+      <h3 style="text-align: center;">Код для сброса пароля</h3>
+      <div class="field" style="text-align: center;">
+        <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
+          Передайте этот код сотруднику <strong id="resetStaffName" style="color: var(--text);"></strong>.<br> 
+          Без него создать новый пароль невозможно.
+        </p>
+        <div id="resetCodeValue" style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: var(--accent-2); background: var(--bg); padding: 16px; border-radius: 12px; border: 1px solid var(--border);"></div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn ghost" onclick="document.getElementById('resetCodeModal').classList.remove('show'); unlockScroll();">Отмена</button>
+        <button class="btn" id="shareResetCodeBtn">Поделиться</button>
       </div>
     </div>
   </div>
-
-    
-    
 
 <script>
 const KEY = 'horse_crm_v1';
@@ -2358,7 +2443,7 @@ $$('#bottomNav .nav-btn').forEach(b => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').then((reg) => {
+    navigator.serviceWohtml ('./sw.js').then((reg) => {
       
       // Проверяем обновления каждые 5 минут
       setInterval(() => { reg.update(); }, 300000); 
