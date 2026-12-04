@@ -565,7 +565,7 @@
         </div>
       </div>
 
-            <div class="view" id="viewAdmin">
+      <div class="view" id="viewAdmin">
         <div class="card">
           <h2>Сотрудники</h2>
           <div class="row" style="flex-direction: column;">
@@ -601,9 +601,22 @@
           </div>
           <div id="manipAdminList"></div>
         </div>
+        </div>
+      
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-btn" data-view="schedule"><span class="ico">📅</span>Расписание</button>
+      <button class="nav-btn" data-view="tasks"><span class="ico">✅</span>Задачи</button>
+      <button class="nav-btn" data-view="horses"><span class="ico">🐎</span>Лошади</button>
+      <button class="nav-btn" data-view="admin"><span class="ico">⚙️</span>Админ</button>
+      <button class="nav-btn" data-view="settings"><span class="ico">🛠️</span>Настройки</button>
+    </nav>
+        
       </div> <!-- Закрывается viewAdmin -->
 
-      <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
+     
+  
+
+     <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
       <div class="view" id="viewSettings">
         <div class="card">
           <h2>Настройки</h2>
@@ -618,16 +631,6 @@
           <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
         </div>
       </div>
-    
-
-    <nav class="bottom-nav" id="bottomNav">
-      <button class="nav-btn" data-view="schedule"><span class="ico">📅</span>Расписание</button>
-      <button class="nav-btn" data-view="tasks"><span class="ico">✅</span>Задачи</button>
-      <button class="nav-btn" data-view="horses"><span class="ico">🐎</span>Лошади</button>
-      <button class="nav-btn" data-view="admin"><span class="ico">⚙️</span>Админ</button>
-      <button class="nav-btn" data-view="settings"><span class="ico">🛠️</span>Настройки</button>
-    </nav>
-  </div>
 
   <div class="overlay" id="lessonModal">
     <div class="sheet">
