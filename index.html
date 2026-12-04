@@ -825,8 +825,8 @@ let editingLessonId = null;
 async function gasCall(params, timeoutMs = 15000) {
   // Добавляем токен, если он есть
   const token = localStorage.getItem('horse_crm_jwt');
-  if (token) {
-    params.token = token;
+  if (token && token !== 'null' && token !== 'undefined') {
+  params.token = token;
   }
   
   return new Promise((resolve) => {
