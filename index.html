@@ -680,85 +680,211 @@
         <button class="btn" id="passSubmitBtn">Войти</button>
       </div>
     </div>
+<body>
+  <!-- Сплеш -->
+  <div id="splashScreen">
+    <div class="splash-content">
+      <div class="splash-logo">🐎</div>
+      <h1>Конный клуб "Атос"</h1>
+      <p>Проверка сети...</p>
+    </div>
   </div>
 
-    <!-- МОДАЛКА ВЫХОДА -->
+  <!-- Экран входа -->
+  <div id="loginScreen" style="display:none;">
+    <div class="login-container">
+      <h1>Вход</h1>
+      <div class="login-form">
+        <label>Представьтесь</label>
+        <select id="loginSelect">
+          <option value="">Выберите из списка...</option>
+        </select>
+        <button id="loginBtn" class="btn-primary">Войти</button>
+        <p class="login-hint">Сначала добавьте сотрудников в админ-режиме.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Приложение -->
+  <div class="app" id="appScreen" style="display:none;">
+    <header class="app-header">
+      <button id="menuBtn" class="icon-btn">☰</button>
+      <h1>Конный клуб</h1>
+      <button id="refreshBtn" class="icon-btn">🔄</button>
+    </header>
+
+    <div class="view-switcher">
+      <button class="view-btn active" data-view="month">Месяц</button>
+      <button class="view-btn" data-view="week">Неделя</button>
+      <button class="view-btn" data-view="day">День</button>
+    </div>
+
+    <div class="date-nav">
+      <button id="prevBtn" class="icon-btn">←</button>
+      <span id="dateLabel"></span>
+      <button id="nextBtn" class="icon-btn">→</button>
+    </div>
+
+    <button id="addLessonBtn" class="btn-primary">+ Добавить тренировку</button>
+
+    <div class="content-area">
+      <div id="calendarView"></div>
+      <div id="tasksView" style="display:none;">
+        <h2>Задачи</h2>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="before">До тренировки</button>
+          <button class="tab-btn" data-tab="after">После тренировки</button>
+        </div>
+        <div id="tasksList"></div>
+      </div>
+      <div id="horsesView" style="display:none;">
+        <h2>Лошади манипуляции на сегодня</h2>
+        <div id="horsesList"></div>
+      </div>
+      <div id="adminView" style="display:none;">
+        <h2>Сотрудники</h2>
+        <p class="hint">Новый сотрудник создается с ролью «Сотрудник». Роль можно изменить нажатием на неё в списке ниже.</p>
+        <div id="staffList"></div>
+        <button id="addStaffBtn" class="btn-primary">Добавить</button>
+      </div>
+      <div id="settingsView" style="display:none;">
+        <h2>Настройки</h2>
+        <div class="settings-item">
+          <label>🔔 Пуш-уведомления</label>
+          <p>Включите, чтобы получать уведомления о назначенных задачах.</p>
+          <button id="enableNotificationsBtn" class="btn-secondary">Включить</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-btn active" data-view="calendar">📅<span>Расписание</span></button>
+      <button class="nav-btn" data-view="tasks">✅<span>Задачи</span></button>
+      <button class="nav-btn" data-view="horses">🐎<span>Лошади</span></button>
+      <button class="nav-btn" data-view="admin">⚙️<span>Админ</span></button>
+      <button class="nav-btn" data-view="settings">🛠️<span>Настройки</span></button>
+    </nav>
+  </div> <!-- ← ВАЖНО: appScreen закрывается ЗДЕСЬ, ДО модалок -->
+
+  <!-- ВСЕ МОДАЛКИ (вне appScreen) -->
+  <div class="overlay" id="lessonModal">
+    <div class="modal">
+      <h2>Новая тренировка</h2>
+      <div class="form-group">
+        <label>Дата</label>
+        <input type="date" id="lessonDate">
+      </div>
+      <div class="form-group">
+        <label>Время</label>
+        <input type="time" id="lessonTime">
+      </div>
+      <div class="form-group">
+        <label>Лошадь</label>
+        <select id="lessonHorse"></select>
+      </div>
+      <div class="form-group">
+        <label>Тренер</label>
+        <select id="lessonTrainer"></select>
+      </div>
+      <div class="form-group">
+        <label>Ученик</label>
+        <select id="lessonStudent"></select>
+      </div>
+      <div class="form-group">
+        <label>Длительность, мин</label>
+        <input type="number" id="lessonDuration" value="60">
+      </div>
+      <div class="modal-actions">
+        <button id="cancelLessonBtn" class="btn-secondary">Отмена</button>
+        <button id="saveLessonBtn" class="btn-primary">Сохранить</button>
+        <button id="deleteLessonBtn" class="btn-danger" style="display:none;">Удалить тренировку</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay center-modal" id="passwordModal">
+    <div class="modal">
+      <h2>Вход в систему</h2>
+      <div class="form-group">
+        <label>Сотрудник</label>
+        <input type="text" id="passwordName" readonly>
+      </div>
+      <div class="form-group">
+        <label>Пароль</label>
+        <input type="password" id="passwordInput">
+      </div>
+      <div class="modal-actions">
+        <button id="cancelPasswordBtn" class="btn-secondary">Отмена</button>
+        <button id="confirmPasswordBtn" class="btn-primary">Войти</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay" id="logoutModal">
-    <div class="sheet">
-      <h3>Выход из системы</h3>
-      <div class="field" style="text-align: center; margin-bottom: 20px;">
-        Вы уверены, что хотите выйти?<br>
-        <span style="font-size: 12px; color: var(--muted);">Устройство будет отвязано, и для входа снова потребуется пароль.</span>
-      </div>
-      <div class="sheet-actions">
-        <button class="btn ghost" id="logoutCancelBtn">Отмена</button>
-        <button class="btn danger" id="logoutConfirmBtn">Выйти</button>
+    <div class="modal">
+      <h2>Выход из системы</h2>
+      <p>Вы уверены, что хотите выйти?</p>
+      <p>Устройство будет отвязано, и для входа снова потребуется пароль.</p>
+      <div class="modal-actions">
+        <button id="cancelLogoutBtn" class="btn-secondary">Отмена</button>
+        <button id="confirmLogoutBtn" class="btn-danger">Выйти</button>
       </div>
     </div>
   </div>
 
-    <!-- МОДАЛКА ВЫБОРА СОТРУДНИКА -->
   <div class="overlay center-modal" id="staffSelectModal">
-    <div class="sheet">
-      <h3>Кто вы?</h3>
-      <div id="staffSelectList" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
-      <button class="btn ghost block" onclick="document.getElementById('staffSelectModal').classList.remove('show'); unlockScroll();">Отмена</button>
+    <div class="modal">
+      <h2>Кто вы?</h2>
+      <div id="staffSelectList"></div>
+      <div class="modal-actions">
+        <button id="cancelStaffSelectBtn" class="btn-secondary">Отмена</button>
+      </div>
     </div>
   </div>
 
-    <!-- МОДАЛКА ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ -->
   <div class="overlay" id="updateModal">
-    <div class="sheet">
-      <h3>Доступно обновление</h3>
-      <div class="field" style="text-align: center; margin-bottom: 20px;">
-        Вышла новая версия приложения.<br>
-        <span style="font-size: 12px; color: var(--muted);">Перезагрузить сейчас, чтобы применить изменения?</span>
-      </div>
-      <div class="sheet-actions">
-        <button class="btn ghost" id="updateCancelBtn">Позже</button>
-        <button class="btn" id="updateConfirmBtn">Обновить</button>
+    <div class="modal">
+      <h2>Доступно обновление</h2>
+      <p>Вышла новая версия приложения.</p>
+      <p>Перезагрузить сейчас, чтобы применить изменения?</p>
+      <div class="modal-actions">
+        <button id="laterUpdateBtn" class="btn-secondary">Позже</button>
+        <button id="confirmUpdateBtn" class="btn-primary">Обновить</button>
       </div>
     </div>
   </div>
 
-    <!-- МОДАЛКА НАЗНАЧЕНИЯ ИСПОЛНИТЕЛЯ -->
   <div class="overlay center-modal" id="assignModal">
-    <div class="sheet">
-      <h3>Назначить исполнителя</h3>
-      <div id="assignStaffList" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
-      <button class="btn ghost block" onclick="closeAssignModal()">Отмена</button>
+    <div class="modal">
+      <h2>Назначить исполнителя</h2>
+      <div id="assignList"></div>
+      <div class="modal-actions">
+        <button id="cancelAssignBtn" class="btn-secondary">Отмена</button>
+      </div>
     </div>
   </div>
 
-      <!-- МОДАЛКА УДАЛЕНИЯ ТРЕНИРОВКИ -->
   <div class="overlay center-modal" id="deleteLessonModal">
-    <div class="sheet">
-      <h3 style="color: #ef4444;">⚠️ Удалить тренировку?</h3>
-      <div class="field" style="text-align: center; margin-bottom: 20px;">
-        Вы уверены, что хотите удалить эту тренировку и все связанные с ней задачи?<br>
-        <span style="font-size: 12px; color: var(--muted);">Это действие нельзя отменить.</span>
-      </div>
-      <div class="sheet-actions">
-        <button class="btn ghost" id="deleteLessonCancel">Отмена</button>
-        <button class="btn danger" id="deleteLessonConfirm">Удалить</button>
+    <div class="modal">
+      <h2>⚠️ Удалить тренировку?</h2>
+      <p>Вы уверены, что хотите удалить эту тренировку и все связанные с ней задачи?</p>
+      <p>Это действие нельзя отменить.</p>
+      <div class="modal-actions">
+        <button id="cancelDeleteLessonBtn" class="btn-secondary">Отмена</button>
+        <button id="confirmDeleteLessonBtn" class="btn-danger">Удалить</button>
       </div>
     </div>
   </div>
 
-      <!-- МОДАЛКА КОДА СБРОСА -->
   <div class="overlay center-modal" id="resetCodeModal">
-    <div class="sheet">
-      <h3 style="text-align: center;">Код для сброса пароля</h3>
-      <div class="field" style="text-align: center;">
-        <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
-          Передайте этот код сотруднику <strong id="resetStaffName" style="color: var(--text);"></strong>.<br> 
-          Без него создать новый пароль невозможно.
-        </p>
-        <div id="resetCodeValue" style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: var(--accent-2); background: var(--bg); padding: 16px; border-radius: 12px; border: 1px solid var(--border);"></div>
-      </div>
-      <div class="sheet-actions">
-        <button class="btn ghost" onclick="document.getElementById('resetCodeModal').classList.remove('show'); unlockScroll();">Отмена</button>
-        <button class="btn" id="shareResetCodeBtn">Поделиться</button>
+    <div class="modal">
+      <h2>Код для сброса пароля</h2>
+      <p>Передайте этот код сотруднику <span id="resetCodeName"></span>.</p>
+      <p>Без него создать новый пароль невозможно.</p>
+      <div class="code-display" id="resetCode"></div>
+      <div class="modal-actions">
+        <button id="cancelResetCodeBtn" class="btn-secondary">Отмена</button>
+        <button id="shareCodeBtn" class="btn-primary">Поделиться</button>
       </div>
     </div>
   </div>
