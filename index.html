@@ -1010,7 +1010,7 @@ async function subscribeToPush() {
     return true;
   } catch (e) { console.error('Ошибка подписки:', e); return false; }
 }
-
+  
 // Обработчик тоггла с откатом
 $('#pushToggle').addEventListener('change', async (e) => {
   const wantOn = e.target.checked;
@@ -1031,7 +1031,7 @@ $('#pushToggle').addEventListener('change', async (e) => {
     e.target.checked = !wantOn;
     toast('Ошибка: ' + (err.message || err), false);
   }
-}); 
+});
   
 // Вспомогательная функция для ключа
 function urlBase64ToUint8Array(base64String) {
@@ -1797,6 +1797,16 @@ $('#lessonSave').addEventListener('click', () => {
   }
 
   saveState();
+  // Отправляем пуш тренеру
+if (trainerId && trainerId !== currentUser.staffId) {
+  const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+  gasCall({
+    action: 'send_push_to_staff',
+    staffId: trainerId,
+    title: '📅 Новая тренировка',
+    body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+  });
+}
   closeLessonModal();
   toast(editingLessonId ? 'Тренировка обновлена' : 'Тренировка добавлена', true);
   renderCalendar();
@@ -1964,10 +1974,11 @@ function renderTasks() {
       if (task.done) {
         const manip = state.manipulations[task.phase].find(x => x.id === task.manipId);
         const lesson = state.lessons.find(l => l.id === task.lessonId);
+        const timeStr = task.time ? ` в ${task.time}` : '';
         gasCall({
           action: 'send_push_to_owner',
           title: '✅ Задача выполнена',
-          body: `${currentUser.name} выполнил: ${manip ? manip.name : 'манипуляция'} (${horseName(lesson ? lesson.horseId : '')})`
+          body: `${currentUser.name} выполнил: ${manip ? manip.name : 'манипуляция'} (${horseName(lesson ? lesson.horseId : '')})${timeStr}`
         });
       }
     });
