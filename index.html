@@ -2429,7 +2429,7 @@ $$('#bottomNav .nav-btn').forEach(b => {
 // Ждем загрузки DOM
 (async () => {
   state = await loadState();
-  
+
   const loginBtn = document.getElementById('loginNameBtn');
   if (loginBtn) {
     loginBtn.addEventListener('click', () => {
@@ -2438,32 +2438,33 @@ $$('#bottomNav .nav-btn').forEach(b => {
       lockScroll();
     });
   }
-  
+
   testGasConnection();
-})();  
+})();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWohtml ('./sw.js').then((reg) => {
-      
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+
       // Проверяем обновления каждые 5 минут
-      setInterval(() => { reg.update(); }, 300000); 
+      setInterval(() => { reg.update(); }, 300000);
 
       reg.onupdatefound = () => {
         const installingWorker = reg.installing;
+        if (!installingWorker) return;
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
             // Появилось обновление — показываем красивую шторку
             $('#updateModal').classList.add('show');
             lockScroll();
-            
+
             // Обработчик кнопки "Обновить"
             $('#updateConfirmBtn').onclick = () => {
               $('#updateModal').classList.remove('show');
               unlockScroll();
               window.location.reload();
             };
-            
+
             // Обработчик кнопки "Позже"
             $('#updateCancelBtn').onclick = () => {
               $('#updateModal').classList.remove('show');
