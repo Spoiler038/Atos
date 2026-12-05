@@ -462,6 +462,9 @@
       font-size: 14px;
     }
     .staff-row:last-child { border-bottom: none; }
+
+    #resetCodeValue { cursor: pointer; user-select: all; }
+    #resetCodeValue:active { opacity: 0.7; }
   </style>
 </head>
 <body>
@@ -2202,6 +2205,27 @@ function resetStaffPassword(staffId) {
   renderAdmin();
 }
 
+// Копирование кода по клику на цифры
+$('#resetCodeValue').addEventListener('click', async () => {
+  const code = $('#resetCodeValue').textContent;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast('Код скопирован', true);
+  } catch (err) {
+    // Фолбэк для старых браузеров
+    const ta = document.createElement('textarea');
+    ta.value = code;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('Код скопирован', true);
+  }
+});
+  
 $('#shareResetCodeBtn').addEventListener('click', async () => {
   const text = `Код для сброса пароля конного клуба "Атос": ${currentResetCode}\n\nВведите его на экране входа, чтобы задать новый пароль.`;
   
@@ -2362,6 +2386,21 @@ async function testGasConnection() {
     setTimeout(() => { hideSplash(); toast('Ошибка формата данных', false); }, 1000);
   }
 }
+
+ // Обработчик пушей для обновления интерфейса
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'PUSH_RECEIVED') {
+      // Пуш получен — обновляем данные из облака
+      console.log('📩 Пуш получен, обновляем данные');
+      syncFromCloudInBackground();
+    }
+    if (event.data && event.data.type === 'NOTIFICATION_CLICK') {
+      // Клик по уведомлению — переходим на нужную вкладку
+      console.log('👆 Клик по уведомлению', event.data.data);
+    }
+  });
+} 
 
 // Функция для плавного скрытия сплеша
 function hideSplash() {
