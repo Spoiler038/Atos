@@ -873,6 +873,32 @@ async function gasCall(params, timeoutMs = 15000) {
   });
 }
 
+// --- POST-обёртка для больших payloads (save_all) ---
+async function gasCallPost(params, timeoutMs = 45000) {
+  const token = localStorage.getItem('horse_crm_jwt');
+  if (token && token !== 'null' && token !== 'undefined') {
+    params.token = token;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(params),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const data = await res.json();
+    if (data && data.error) return { data: null, error: new Error(data.error) };
+    return { data, error: null };
+  } catch (e) {
+    clearTimeout(timer);
+    if (e.name === 'AbortError') return { data: null, error: new Error('timeout') };
+    return { data: null, error: new Error('network error') };
+  }
+}
+  
 // --- Метаданные версии на устройстве ---
 function readMeta() {
   try { return JSON.parse(localStorage.getItem(KEY_META) || '{}'); } catch (e) { return {}; }
@@ -1114,7 +1140,7 @@ async function pushToCloud() {
         tasks: state.tasks
       }
     };
-    const { data, error } = await gasCall(payload, 45000);
+    const { data, error } = await gasCallPost(payload, 45000);
     if (error) throw error;
     if (data && data.version) {
       writeMeta({ version: data.version, lastSync: Date.now() });
@@ -1181,16 +1207,16 @@ async function manualSync() {
       toast('Загружено из облака', true);
     } else {
       // Локально не старее — отправляем
-      const { data, error } = await gasCall({
-        action: 'save_all',
-        state: {
-          staff: state.staff,
-          horses: state.horses,
-          manipulations: state.manipulations,
-          lessons: state.lessons,
-          tasks: state.tasks
-        }
-      }, 20000);
+      const { data, error } = await gasCallPost({
+  action: 'save_all',
+  state: {
+    staff: state.staff,
+    horses: state.horses,
+    manipulations: state.manipulations,
+    lessons: state.lessons,
+    tasks: state.tasks
+  }
+}, 20000);
       if (error) throw error;
       if (data && data.version) writeMeta({ version: data.version, lastSync: Date.now() });
       toast('Данные обновлены', true);
