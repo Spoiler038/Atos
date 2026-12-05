@@ -983,7 +983,7 @@ async function updatePushToggleState() {
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-  / Подписка с возвратом true/false
+  // Подписка с возвратом true/false
 async function subscribeToPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !currentUser) return false;
   try {
