@@ -964,34 +964,21 @@ function normalizeState(s) {
 }
 
   async function subscribeToPush() {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    console.log('Push не поддерживается в этом браузере');
-    return;
-  }
-  if (!currentUser) return;
-
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  if (!currentUser) return false;
   try {
-    // Проверяем, есть ли уже подписка
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
-    
     if (!subscription) {
       const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        console.log('Пользователь отклонил уведомления');
-        return;
-      }
-      
+      if (permission !== 'granted') return false;
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array('BO5mDuU0D0DbYXwwHi_Q6XeuwobMS3G9eRX4NwlOKoDNGC4EXFx8k1Hn4L47rDuImr8dKSjlhQEo53vvEj5Feog')
       });
     }
-
     const subJson = subscription.toJSON();
-    
-    // Отправляем в GAS
-    gasCall({
+    const { data, error } = await gasCall({
       action: 'save_push_sub',
       staffId: currentUser.staffId,
       device_id: deviceId,
@@ -999,9 +986,11 @@ function normalizeState(s) {
       p256dh: subJson.keys.p256dh,
       auth: subJson.keys.auth
     });
-    console.log('✅ Push подписка сохранена');
+    if (error) { console.error('save_push_sub:', error); return false; }
+    return true;
   } catch (e) {
-    console.error('Ошибка подписки на Push:', e);
+    console.error('Ошибка подписки:', e);
+    return false;
   }
 }
 
@@ -1264,7 +1253,6 @@ function loginAs(staffId) {
   $('#appScreen').style.display = 'flex';
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
   startApp();
-  subscribeToPush();
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
@@ -1417,36 +1405,40 @@ $('#logoutCancelBtn').addEventListener('click', () => {
 });
 
 // Подтверждение выхода
-$('#logoutConfirmBtn').addEventListener('click', () => {
+$('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
-
   if (currentUser) {
+    // 1. Отписываем браузер
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+    } catch (e) {}
+    // 2. Удаляем подписку на бэкенде (пока токен ещё есть)
+    gasCall({
+      action: 'delete_push_sub',
+      staffId: currentUser.staffId,
+      device_id: deviceId
+    });
+    // 3. Отвязываем device_id от сотрудника (но НЕ стираем из localStorage!)
     const person = state.staff.find(s => s.id === currentUser.staffId);
-    if (person) {
-      person.device_id = ''; // Отвязываем устройство
-      // Дополнительно стираем device_id из localStorage
-      localStorage.removeItem('horse_crm_device_id');
-      deviceId = null; // Сбрасываем в памяти
-      gasCall({
-        action: 'save_all',
-        state: {
-          staff: state.staff,
-          horses: state.horses,
-          manipulations: state.manipulations,
-          lessons: state.lessons,
-          tasks: state.tasks
-        }
-      });
-      
-      saveState();
-    }
+    if (person) person.device_id = '';
+    gasCall({
+      action: 'save_all',
+      state: {
+        staff: state.staff,
+        horses: state.horses,
+        manipulations: state.manipulations,
+        lessons: state.lessons,
+        tasks: state.tasks
+      }
+    });
+    saveState();
+    localStorage.removeItem('horse_crm_jwt');
   }
-  
-  // Сбрасываем выбранного сотрудника (теперь это ВНЕ объекта state)
   selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
-  
   currentUser = null;
   $('#appScreen').style.display = 'none';
   $('#loginScreen').style.display = 'flex';
@@ -2258,42 +2250,66 @@ bindSwipe($('#viewTasks'), () => {
 });
 
 // Проверяем текущее состояние подписки при рендере Админки
-function updatePushToggleState() {
+async function updatePushToggleState() {
+  const toggle = $('#pushToggle');
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    $('#pushToggle').checked = false;
-    $('#pushToggle').disabled = true;
+    toggle.checked = false;
+    toggle.disabled = true;
     return;
   }
-  navigator.serviceWorker.ready.then(reg => {
-    reg.pushManager.getSubscription().then(sub => {
-      $('#pushToggle').checked = !!sub;
-    });
-  });
+  toggle.disabled = true;
+  try {
+    if (currentUser && deviceId) {
+      const { data } = await gasCall({
+        action: 'get_push_sub',
+        staffId: currentUser.staffId,
+        device_id: deviceId
+      });
+      toggle.checked = !!(data && data.subscribed);
+    } else {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      toggle.checked = !!sub;
+    }
+  } catch (e) {
+    console.warn('updatePushToggleState:', e);
+  } finally {
+    toggle.disabled = false;
+  }
 }
 
 // Обработчик тоггла
 $('#pushToggle').addEventListener('change', async (e) => {
-  if (e.target.checked) {
-    // Включаем
-    await subscribeToPush();
-    toast('Уведомления включены', true);
-  } else {
-    // Выключаем
-    try {
+  const wantOn = e.target.checked;
+  try {
+    if (wantOn) {
+      const ok = await subscribeToPush();
+      if (!ok) {
+        e.target.checked = false;
+        toast('Не удалось включить уведомления', false);
+        return;
+      }
+      toast('Уведомления включены', true);
+    } else {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await sub.unsubscribe();
-        // Сообщаем GAS, чтобы удалил из таблицы
-        gasCall({
-          action: 'delete_push_sub',
-          device_id: deviceId
-        });
+      if (sub) await sub.unsubscribe();
+      const { error } = await gasCall({
+        action: 'delete_push_sub',
+        staffId: currentUser ? currentUser.staffId : null,
+        device_id: deviceId
+      });
+      if (error) {
+        e.target.checked = true;
+        toast('Не удалось отключить уведомления', false);
+        return;
       }
       toast('Уведомления отключены', true);
-    } catch (err) {
-      console.error(err);
     }
+  } catch (err) {
+    e.target.checked = !wantOn;
+    console.error(err);
+    toast('Ошибка: ' + (err.message || err), false);
   }
 });
   
