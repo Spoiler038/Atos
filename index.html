@@ -1962,30 +1962,40 @@ function renderTasks() {
 
   // Обработчики чекбоксов
     list.querySelectorAll('input[type=checkbox]').forEach(cb => {
-    cb.addEventListener('change', (e) => {
-      const task = state.tasks.find(x => x.id === e.target.dataset.task);
-      if (!task) return;
-      task.done = e.target.checked;
-      if (task.done && !task.time) {
-        const now = new Date();
-        task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
-      }
-      saveState();
-      renderTasks();
-      
-      // ⭐ Отправляем пуш владельцу при выполнении
-      if (task.done) {
-        const manip = state.manipulations[task.phase].find(x => x.id === task.manipId);
-        const lesson = state.lessons.find(l => l.id === task.lessonId);
-        const timeStr = task.time ? ` в ${task.time}` : '';
-        gasCall({
-          action: 'send_push_to_owner',
-          title: '✅ Задача выполнена',
-          body: `${currentUser.name} выполнил: ${manip ? manip.name : 'манипуляция'} (${horseName(lesson ? lesson.horseId : '')})${timeStr}`
-        });
-      }
-    });
+  cb.addEventListener('change', (e) => {
+    const task = state.tasks.find(x => x.id === e.target.dataset.task);
+    if (!task) return;
+    task.done = e.target.checked;
+    if (task.done && !task.time) {
+      const now = new Date();
+      task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    }
+    saveState();
+    renderTasks();
+
+    const manip = state.manipulations[task.phase].find(x => x.id === task.manipId);
+    const lesson = state.lessons.find(l => l.id === task.lessonId);
+    const mName = manip ? manip.name : 'манипуляция';
+    const hName = horseName(lesson ? lesson.horseId : '');
+    const timeStr = task.time ? ` в ${task.time}` : '';
+
+    if (task.done) {
+      // Выполнение
+      gasCall({
+        action: 'send_push_to_owner',
+        title: '✅ Задача выполнена',
+        body: `${currentUser.name} выполнил: ${mName} (${hName})${timeStr}`
+      });
+    } else {
+      // Снятие отметки
+      gasCall({
+        action: 'send_push_to_owner',
+        title: '↩️ Отметка снята',
+        body: `${currentUser.name} снял отметку: ${mName} (${hName})`
+      });
+    }
   });
+});
 }
 
   function toggleHorse(horseId, el) {
@@ -2042,46 +2052,65 @@ function assignStaffToTask(staffId) {
   if (!assigningTaskId) return;
   const t = state.tasks.find(x => x.id === assigningTaskId);
   if (!t) return;
-  
+
+  const prevStaffId = t.staffId; // запоминаем предыдущего исполнителя
   t.staffId = staffId || null;
-  
+
+  let autoAssignedTasks = []; // задачи, назначенные автоматически
+
   // Если назначили сотрудника (не снимаем), и это первая манипуляция с исполнителем
   if (staffId) {
-    // Ищем все задачи этой же тренировки и фазы, у которых нет исполнителя
-    const sameLessonTasks = state.tasks.filter(x => 
+    const sameLessonTasks = state.tasks.filter(x =>
       x.lessonId === t.lessonId && x.phase === t.phase && x.id !== t.id
     );
-    
-    // Проверяем, есть ли уже назначенные
     const hasAssigned = sameLessonTasks.some(x => x.staffId);
-    
     if (!hasAssigned) {
-      // Если ни у кого нет исполнителя — назначаем всем
-      sameLessonTasks.forEach(x => { x.staffId = staffId; });
+      // Ни у кого нет исполнителя — назначаем всем
+      sameLessonTasks.forEach(x => {
+        x.staffId = staffId;
+        autoAssignedTasks.push(x);
+      });
     }
   }
-  
-    saveState();
-  
-  // Отправляем пуш сотруднику
-  if (staffId) {
-    const manip = state.manipulations[t.phase].find(x => x.id === t.manipId);
+  saveState();
+
+  // Отправляем пуш только если исполнитель реально изменился
+  if (staffId && staffId !== prevStaffId) {
     const lesson = state.lessons.find(l => l.id === t.lessonId);
-    const mName = manip ? manip.name : 'манипуляция';
     const hName = lesson ? horseName(lesson.horseId) : 'лошадь';
-    
-    gasCall({
-      action: 'send_push_to_staff',
-      staffId: staffId,
-      title: 'Новая задача',
-      body: `Вам назначено: ${mName} (${hName})`
-    });
+    const lTime = lesson ? lesson.time : '';
+    const timeStr = lTime ? ` в ${lTime}` : '';
+
+    if (autoAssignedTasks.length > 0) {
+      // Автоназначение нескольких задач — ОДИН пуш со списком
+      const allTasks = [t, ...autoAssignedTasks];
+      const manipNames = allTasks.map(x => {
+        const m = state.manipulations[x.phase].find(y => y.id === x.manipId);
+        return m ? m.name : 'манипуляция';
+      });
+      gasCall({
+        action: 'send_push_to_staff',
+        staffId: staffId,
+        title: '📋 Назначено несколько задач',
+        body: `Лошадь: ${hName}${timeStr}\nЗадачи: ${manipNames.join(', ')}`
+      });
+    } else {
+      // Ручное назначение одной задачи
+      const manip = state.manipulations[t.phase].find(x => x.id === t.manipId);
+      const mName = manip ? manip.name : 'манипуляция';
+      gasCall({
+        action: 'send_push_to_staff',
+        staffId: staffId,
+        title: '📋 Новая задача',
+        body: `Вам назначено: ${mName} (${hName})${timeStr}`
+      });
+    }
   }
-  
+
   renderTasks();
   closeAssignModal();
 }
-
+  
 /* ===== ЛОШАДИ ===== */
 function renderHorsesView() {
   const today = todayStr();
