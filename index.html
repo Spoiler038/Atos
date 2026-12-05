@@ -955,6 +955,26 @@ function normalizeState(s) {
   return s;
 }
 
+// Проверка состояния ТОЛЬКО через бэкенд
+async function updatePushToggleState() {
+  const toggle = $('#pushToggle');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    toggle.checked = false; toggle.disabled = true; return;
+  }
+  toggle.disabled = true;
+  try {
+    if (currentUser && deviceId) {
+      const { data } = await gasCall({ action: 'get_push_sub', staffId: currentUser.staffId, device_id: deviceId });
+      toggle.checked = !!(data && data.subscribed);
+    } else {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      toggle.checked = !!sub;
+    }
+  } catch (e) { console.warn('updatePushToggleState:', e); }
+  finally { toggle.disabled = false; }
+}
+  
       async function hashPassword(password) {
   if (!password) return '';
   const msgBuffer = new TextEncoder().encode(password);
@@ -963,9 +983,9 @@ function normalizeState(s) {
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-  async function subscribeToPush() {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
-  if (!currentUser) return false;
+  / Подписка с возвратом true/false
+async function subscribeToPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !currentUser) return false;
   try {
     const registration = await navigator.serviceWorker.ready;
     let subscription = await registration.pushManager.getSubscription();
@@ -978,7 +998,7 @@ function normalizeState(s) {
       });
     }
     const subJson = subscription.toJSON();
-    const { data, error } = await gasCall({
+    const { error } = await gasCall({
       action: 'save_push_sub',
       staffId: currentUser.staffId,
       device_id: deviceId,
@@ -988,12 +1008,31 @@ function normalizeState(s) {
     });
     if (error) { console.error('save_push_sub:', error); return false; }
     return true;
-  } catch (e) {
-    console.error('Ошибка подписки:', e);
-    return false;
-  }
+  } catch (e) { console.error('Ошибка подписки:', e); return false; }
 }
 
+// Обработчик тоггла с откатом
+$('#pushToggle').addEventListener('change', async (e) => {
+  const wantOn = e.target.checked;
+  try {
+    if (wantOn) {
+      const ok = await subscribeToPush();
+      if (!ok) { e.target.checked = false; toast('Не удалось включить уведомления', false); return; }
+      toast('Уведомления включены', true);
+    } else {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+      const { error } = await gasCall({ action: 'delete_push_sub', staffId: currentUser ? currentUser.staffId : null, device_id: deviceId });
+      if (error) { e.target.checked = true; toast('Не удалось отключить', false); return; }
+      toast('Уведомления отключены', true);
+    }
+  } catch (err) {
+    e.target.checked = !wantOn;
+    toast('Ошибка: ' + (err.message || err), false);
+  }
+}); 
+  
 // Вспомогательная функция для ключа
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -2247,70 +2286,6 @@ bindSwipe($('#viewTasks'), () => {
   tasksPhase = tasksPhase === 'pre' ? 'post' : 'pre';
   $$('#tasksPhaseTabs button').forEach(b => b.classList.toggle('active', b.dataset.phase === tasksPhase));
   renderTasks();
-});
-
-// Проверяем текущее состояние подписки при рендере Админки
-async function updatePushToggleState() {
-  const toggle = $('#pushToggle');
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    toggle.checked = false;
-    toggle.disabled = true;
-    return;
-  }
-  toggle.disabled = true;
-  try {
-    if (currentUser && deviceId) {
-      const { data } = await gasCall({
-        action: 'get_push_sub',
-        staffId: currentUser.staffId,
-        device_id: deviceId
-      });
-      toggle.checked = !!(data && data.subscribed);
-    } else {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      toggle.checked = !!sub;
-    }
-  } catch (e) {
-    console.warn('updatePushToggleState:', e);
-  } finally {
-    toggle.disabled = false;
-  }
-}
-
-// Обработчик тоггла
-$('#pushToggle').addEventListener('change', async (e) => {
-  const wantOn = e.target.checked;
-  try {
-    if (wantOn) {
-      const ok = await subscribeToPush();
-      if (!ok) {
-        e.target.checked = false;
-        toast('Не удалось включить уведомления', false);
-        return;
-      }
-      toast('Уведомления включены', true);
-    } else {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) await sub.unsubscribe();
-      const { error } = await gasCall({
-        action: 'delete_push_sub',
-        staffId: currentUser ? currentUser.staffId : null,
-        device_id: deviceId
-      });
-      if (error) {
-        e.target.checked = true;
-        toast('Не удалось отключить уведомления', false);
-        return;
-      }
-      toast('Уведомления отключены', true);
-    }
-  } catch (err) {
-    e.target.checked = !wantOn;
-    console.error(err);
-    toast('Ошибка: ' + (err.message || err), false);
-  }
 });
   
 // === ДИАГНОСТИКА GAS И ЗАГРУЗКА ===
