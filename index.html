@@ -1190,7 +1190,7 @@ async function manualSync() {
       }, 20000);
       if (error) throw error;
       if (data && data.version) writeMeta({ version: data.version, lastSync: Date.now() });
-      toast('Сохранено в облако', true);
+      toast('Данные обновлены', true);
     }
     setSyncStatus('synced');
     setTimeout(() => setSyncStatus(''), 2500);
