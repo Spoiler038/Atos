@@ -1070,7 +1070,7 @@ async function syncFromCloudInBackground() {
         // Обновляем состояние приложения и перерисовываем
         state = normalized;
         if (typeof renderAllAfterSync === 'function') renderAllAfterSync();
-        if (typeof toast === 'function') toast('Данные обновлены из облака', true);
+        if (typeof toast === 'function') toast('Актуальные данные загружены', true);
       }
     } else {
       // Версия та же — просто фиксируем время проверки
