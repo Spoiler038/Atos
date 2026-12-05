@@ -95,6 +95,39 @@ self.addEventListener('push', event => {
   );
 });
 
+self.addEventListener('push', (event) => {
+  const data = event.data ? event.data.json() : {};
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Конный клуб', {
+      body: data.body || '',
+      icon: '/icons/android/icon-192x192.png',
+      badge: '/icons/android/icon-192x192.png',
+      data: { url: data.url || '/' }
+    })
+  );
+  // Отправляем сообщение во все открытые окна
+  self.clients.matchAll({ type: 'window' }).then(clients => {
+    clients.forEach(client => {
+      client.postMessage({ type: 'PUSH_RECEIVED', data });
+    });
+  });
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(clients => {
+      const client = clients.find(c => c.visibilityState === 'visible');
+      if (client) {
+        client.postMessage({ type: 'NOTIFICATION_CLICK', data: event.notification.data });
+        client.focus();
+      } else {
+        self.clients.openWindow(event.notification.data.url || '/');
+      }
+    })
+  );
+});
+
 // ===== NOTIFICATION CLICK (открытие приложения по клику) =====
 self.addEventListener('notificationclick', event => {
   event.notification.close();
