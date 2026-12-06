@@ -1345,7 +1345,7 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   
   // Сохраняем в облако (в фоне)
-  gasCall({
+  gasCallPost({
     action: 'save_all',
     state: {
       staff: state.staff,
@@ -1499,14 +1499,14 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
     // 3. Отвязываем device_id от сотрудника (но НЕ стираем из localStorage!)
     const person = state.staff.find(s => s.id === currentUser.staffId);
     if (person) person.device_id = '';
-    gasCall({
+    gasCallPost({
       action: 'save_all',
       state: {
-        staff: state.staff,
-        horses: state.horses,
-        manipulations: state.manipulations,
-        lessons: state.lessons,
-        tasks: state.tasks
+      staff: state.staff,
+      horses: state.horses,
+      manipulations: state.manipulations,
+      lessons: state.lessons,
+      tasks: state.tasks
       }
     });
     saveState();
@@ -2023,7 +2023,7 @@ function renderTasks() {
       // Снятие отметки
       gasCall({
         action: 'send_push_to_owner',
-        title: '↩️ Отметка снята',
+        title: '↩️ Отмена выполнения',
         body: `${currentUser.name} снял отметку: ${mName} (${hName})`
       });
     }
