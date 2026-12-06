@@ -988,6 +988,9 @@ function normalizeState(s) {
   s.tasks = s.tasks || [];
   s.staff = s.staff || [];
   s.horses = s.horses || [];
+  s.staff.forEach(p => {
+    if (p.push_enabled === undefined) p.push_enabled = true;
+  });
   return s;
 }
 
@@ -1050,17 +1053,27 @@ async function subscribeToPush() {
 // Обработчик тоггла с откатом
 $('#pushToggle').addEventListener('change', async (e) => {
   const wantOn = e.target.checked;
+  const person = currentUser ? state.staff.find(s => s.id === currentUser.staffId) : null;
+
   try {
     if (wantOn) {
       const ok = await subscribeToPush();
       if (!ok) { e.target.checked = false; toast('Не удалось включить уведомления', false); return; }
+      if (person) person.push_enabled = true;
+      saveState();
       toast('Уведомления включены', true);
     } else {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub) await sub.unsubscribe();
-      const { error } = await gasCall({ action: 'delete_push_sub', staffId: currentUser ? currentUser.staffId : null, device_id: deviceId });
+      const { error } = await gasCall({
+        action: 'delete_push_sub',
+        staffId: person ? person.id : null,
+        device_id: deviceId
+      });
       if (error) { e.target.checked = true; toast('Не удалось отключить', false); return; }
+      if (person) person.push_enabled = false;
+      saveState();
       toast('Уведомления отключены', true);
     }
   } catch (err) {
@@ -1341,10 +1354,8 @@ async function doLogin(staffId) {
     localStorage.setItem('horse_crm_jwt', tokenData.token);
   }
 
-  // Привязываем устройство к сотруднику
   person.device_id = deviceId;
-  
-  // Сохраняем в облако (в фоне)
+  // push_enabled гарантирован в normalizeState / addStaffBtn
   gasCallPost({
     action: 'save_all',
     state: {
@@ -1355,9 +1366,20 @@ async function doLogin(staffId) {
       tasks: state.tasks
     }
   });
-  
-  saveState(); // в локальный кеш
+  saveState();
   loginAs(staffId);
+
+  // 🔔 Тихое восстановление push-подписки
+  if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
+    try {
+      if (Notification.permission === 'granted') {
+        await subscribeToPush();          // без тоста
+        await updatePushToggleState();    // актуализирует тоггл
+      }
+    } catch (e) {
+      console.warn('push restore:', e);
+    }
+  }
 }
 
 // Обработчик кнопки "Войти" на экране входа
@@ -2315,12 +2337,19 @@ $('#addStaffBtn').addEventListener('click', async () => {
   const name = $('#newStaff').value.trim();
   const password = $('#newStaffPass').value.trim();
   if (!name) return;
-  
-  const password_hash = await hashPassword(password); // Хешируем!
-  state.staff.push({ id: uid('s'), name, role: 'staff', password_hash, device_id: '' });
-  
-  saveState(); 
-  $('#newStaff').value = ''; 
+
+  const password_hash = await hashPassword(password);
+  state.staff.push({
+    id: uid('s'),
+    name,
+    role: 'staff',
+    password_hash,
+    device_id: '',
+    push_enabled: true          // ← добавили
+  });
+
+  saveState();
+  $('#newStaff').value = '';
   $('#newStaffPass').value = '';
   renderAdmin();
 });
