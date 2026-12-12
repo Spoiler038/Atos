@@ -548,7 +548,7 @@
       <img id="splashIcon" src="icons/android/icon-192x192.png" style="width: 100px; height: 100px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5)); transition: opacity 0.5s ease;" alt="Загрузка...">
       
       <!-- Фото лошади (появится, когда загрузится) -->
-      <img id="splashPhoto" src="icons/splash.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
+      <img id="splashPhoto" src="icons/splash.png" onload="showSplashPhoto()" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
     </div>
 
     <!-- Блок индикатора -->
@@ -2634,34 +2634,53 @@ if ('serviceWorker' in navigator) {
 function hideSplash() {
   const splash = document.getElementById('splashScreen');
   if (splash && splash.style.opacity !== '0') {
-    splash.style.opacity = '0';
-    setTimeout(() => {
-      splash.style.display = 'none';
-      
-      // Показываем экран входа, если пользователь еще не авторизован
-      if (!currentUser) {
-        const loginScreen = document.getElementById('loginScreen');
-        if (loginScreen) loginScreen.style.display = 'flex'; // Возвращаем flex
-      }
-    }, 500);
+    // Сначала запускаем показ фото (если оно уже загрузилось)
+    if (window.splashPhotoShown) {
+      // Даем 100 мс, чтобы фото встало на место
+      setTimeout(() => {
+        splash.style.opacity = '0';
+        setTimeout(() => {
+          splash.style.display = 'none';
+          if (!currentUser) {
+            const loginScreen = document.getElementById('loginScreen');
+            if (loginScreen) loginScreen.style.display = 'flex';
+          }
+        }, 500);
+      }, 100);
+    } else {
+      // Если фото еще не загрузилось (очень медленный интернет) — скрываем иконку
+      splash.style.opacity = '0';
+      setTimeout(() => {
+        splash.style.display = 'none';
+        if (!currentUser) {
+          const loginScreen = document.getElementById('loginScreen');
+          if (loginScreen) loginScreen.style.display = 'flex';
+        }
+      }, 500);
+    }
   }
 }
 
 
-  // --- Плавная замена иконки на фото ---
-const splashIcon = document.getElementById('splashIcon');
-const splashPhoto = document.getElementById('splashPhoto');
-
-if (splashPhoto.complete) {
-  // Если картинка уже в кеше браузера (мгновенно)
-  splashIcon.style.opacity = '0';
-  splashPhoto.style.opacity = '1';
-} else {
-  // Если картинка грузится по сети — ждем
-  splashPhoto.onload = () => {
+  // --- Плавная замена иконки на фото (без мигания) ---
+window.splashPhotoShown = false;
+function showSplashPhoto() {
+  if (window.splashPhotoShown) return; // Защита от повторного вызова
+  window.splashPhotoShown = true;
+  
+  const splashIcon = document.getElementById('splashIcon');
+  const splashPhoto = document.getElementById('splashPhoto');
+  
+  if (splashIcon && splashPhoto) {
     splashIcon.style.opacity = '0';
     splashPhoto.style.opacity = '1';
-  };
+  }
+}
+
+// Если картинка уже загружена из кеша (мгновенно) — вызываем сразу
+const splashPhoto = document.getElementById('splashPhoto');
+if (splashPhoto && splashPhoto.complete) {
+  showSplashPhoto();
 }
 
   // Переключение дат в задачах
