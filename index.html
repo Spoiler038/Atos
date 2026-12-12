@@ -1224,6 +1224,10 @@ function setSyncStatus(status) {
 async function manualSync() {
   if (!navigator.onLine) { setSyncStatus('offline'); toast('Нет сети — данные в кеше', false); return; }
   setSyncStatus('syncing');
+
+  // 🔄 Проверяем версию приложения (может перезагрузить PWA)
+  try { await checkAppVersion(); } catch (e) { console.warn('checkAppVersion:', e); }
+
   try {
     const { data: verData, error: e1 } = await gasCall({ action: 'get_version' }, 10000);
     if (e1) throw e1;
@@ -2641,8 +2645,12 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').then((reg) => {
 
-      // Проверяем обновления каждые 5 минут
-      setInterval(() => { reg.update(); }, 300000);
+    
+      // Проверяем обновления каждые 5 минут (SW + версия приложения)
+  setInterval(() => {
+    reg.update();
+    checkAppVersion();
+  }, 300000);
 
       reg.onupdatefound = () => {
         const installingWorker = reg.installing;
