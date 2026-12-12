@@ -1,5 +1,5 @@
 /* Service Worker: кешируем оболочку, остальное — network-first */
-const CACHE_VERSION = 'kcrm-v41';
+const CACHE_VERSION = 'kcrm-v42';
 const PRECACHE = [
   './',
   './index.html',
@@ -45,15 +45,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_VERSION).then(c => c.put(req, copy));
-        return res;
-      }).catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
+  event.respondWith(
+    fetch(req, { cache: 'reload' }).then(res => {   // ← добавить cache: 'reload'
+      const copy = res.clone();
+      caches.open(CACHE_VERSION).then(c => c.put(req, copy));
+      return res;
+    }).catch(() => caches.match('./index.html'))
+  );
+  return;
+}
 
   event.respondWith(
     caches.match(req).then(cached => {
