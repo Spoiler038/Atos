@@ -1860,7 +1860,7 @@ $('#lessonSave').addEventListener('click', () => {
   if (editingLessonId) {
     const l = state.lessons.find(x => x.id === editingLessonId);
     if (!l) return;
-    const changed = (l.date !== date || l.time !== time || l.horseId !== horseId);
+    const changed = (l.date !== date || l.time !== time || l.horseId !== horseId || l.trainerId !== trainerId);
     Object.assign(l, { date, time, horseId, trainerId, student, duration });
     saveState();
     if (changed) {
