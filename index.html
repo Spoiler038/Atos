@@ -1446,7 +1446,6 @@ $('#passSubmitBtn').addEventListener('click', async () => {
 
   const inputPass = String($('#loginPassword').value).trim();
 
-  // ---------- helpers ----------
   const setLoading = (on) => {
     if (on) {
       btn.classList.add('loading');
@@ -1464,7 +1463,6 @@ $('#passSubmitBtn').addEventListener('click', async () => {
       toast('Неверный код сброса', false);
       return;
     }
-    // Код верный — просим придумать новый пароль
     toast('Код верный! Теперь придумайте новый пароль.', true);
     person.password_hash = '';
     saveState();
@@ -1485,12 +1483,16 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     person.password_hash = await hashPassword(inputPass);
     saveState();
     toast('Пароль успешно создан!', true);
-    $('#passwordModal').classList.remove('show');
-    unlockScroll();
 
+    // модалку НЕ закрываем — она закроется после doLogin
     setLoading(true);
     try {
       await doLogin(loginAttemptId);
+      $('#passwordModal').classList.remove('show');   // закрываем после успеха
+      unlockScroll();
+    } catch (e) {
+      console.error('doLogin error:', e);
+      toast('Ошибка входа: ' + (e.message || e), false);
     } finally {
       setLoading(false);
     }
@@ -1506,12 +1508,14 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     return;
   }
 
-  $('#passwordModal').classList.remove('show');
-  unlockScroll();
-
   setLoading(true);
   try {
     await doLogin(loginAttemptId);
+    $('#passwordModal').classList.remove('show');     // закрываем после успеха
+    unlockScroll();
+  } catch (e) {
+    console.error('doLogin error:', e);
+    toast('Ошибка входа: ' + (e.message || e), false);
   } finally {
     setLoading(false);
   }
@@ -2447,68 +2451,49 @@ bindSwipe($('#viewTasks'), () => {
   
 // === ДИАГНОСТИКА GAS И ЗАГРУЗКА ===
 async function testGasConnection() {
-  // Искусственная задержка, чтобы пользователь успел увидеть начало загрузки
-  await new Promise(r => setTimeout(r, 400));
   updateSplashProgress(15, 'Соединение с сервером...');
-  
-  // 1. Проверяем пинг
+
   const { data: pingData, error: pingError } = await gasCall({ action: 'ping' });
-    if (pingError) {
+  if (pingError) {
     updateSplashProgress(100, 'Нет сети. Загружаем офлайн...');
     console.error('❌ Ошибка GAS (ping):', pingError.message);
     setTimeout(() => {
       hideSplash();
-      renderLogin(); // Явно отрисовываем список сотрудников из кеша
+      renderLogin();
       toast('Нет связи с сервером. Работаем в офлайне.', false);
-    }, 1000);
+    }, 300);
     return;
   }
-  
-  // 2. Запрашиваем данные
+
   updateSplashProgress(40, 'Скачивание данных...');
-  await new Promise(r => setTimeout(r, 300)); // пауза для плавности
-  
   const { data: loadRes, error: loadError } = await gasCall({ action: 'load_all' });
-  
+
   if (loadError) {
     updateSplashProgress(100, 'Ошибка загрузки данных');
     console.error('❌ Ошибка при загрузке данных:', loadError.message);
-    setTimeout(() => { hideSplash(); toast('Ошибка загрузки данных', false); }, 1000);
+    setTimeout(() => { hideSplash(); toast('Ошибка загрузки данных', false); }, 300);
     return;
   }
 
   if (loadRes && loadRes.staff) {
     updateSplashProgress(75, 'Обработка данных...');
-    
-        // Обновляем глобальный state
     state = normalizeState(loadRes);
-    saveState(); // сохраняем в кеш
+    saveState();
     renderLogin();
-    
-    // Перерисовываем интерфейс, только если он уже открыт
-    if (currentUser) {
-      renderAllAfterSync();
-    } else {
-      // Если мы всё еще на экране входа — обновляем список
-      renderLogin();
-    }
-    
     if (currentUser) renderAllAfterSync();
-    
-    // Завершаем
+
     updateSplashProgress(100, 'Готово!');
     setTimeout(() => {
       hideSplash();
       toast('Данные загружены', true);
-    }, 600); // Даем полоске дойти до 100% и скрываем
-    
+    }, 300);   // ← оставили 300 мс, чтобы полоска дошла до 100%
   } else {
     updateSplashProgress(100, 'Ошибка формата данных');
     console.error('❌ Данные не получены или формат неверен:', loadRes);
-    setTimeout(() => { hideSplash(); toast('Ошибка формата данных', false); }, 1000);
+    setTimeout(() => { hideSplash(); toast('Ошибка формата данных', false); }, 300);
   }
 }
-
+  
  // Обработчик пушей для обновления интерфейса
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (event) => {
