@@ -491,18 +491,23 @@
   user-select: none;
 }
 
-/* Обертка логотипа */
+/* ===== АНИМАЦИЯ ЛОГОТИПА ===== */
 .logo-effect-wrap {
   position: relative;
   display: inline-block;
   width: 96px;
   height: 96px;
   margin-bottom: 12px;
-  /* Покачивание: наклон влево-вправо */
-  animation: logoRock 4s ease-in-out infinite;
 }
 
-/* Базовые стили картинки */
+/* Маятник (покачивание). Обертка крутится, но картинка внутри остается ровной */
+.logo-swing {
+  width: 100%;
+  height: 100%;
+  /* Разные интервалы и амплитуды для "живости" */
+  animation: logoSwing 9s ease-in-out infinite; 
+}
+
 .logo-img {
   width: 100%;
   height: 100%;
@@ -510,45 +515,64 @@
   filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
 }
 
-/* Слой с бликом */
+/* Блик */
 .logo-shine {
   position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
+  top: -5%; left: -5%; right: -5%; bottom: -5%;
   border-radius: 50%;
   pointer-events: none;
-  /* Градиент: прозрачный - белый луч - прозрачный */
+  /* Градиент блика */
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0) 30%,
-    rgba(255,255,255,0.4) 45%,
-    rgba(255,255,255,0.8) 50%,
-    rgba(255,255,255,0.4) 55%,
-    rgba(255,255,255,0) 70%
+    rgba(255,255,255,0) 35%,
+    rgba(255,255,255,0.5) 48%,
+    rgba(255,255,255,0.9) 50%,
+    rgba(255,255,255,0.5) 52%,
+    rgba(255,255,255,0) 65%
   );
   background-size: 250% 250%;
-  background-position: 150% 150%; /* Изначально за пределами */
-  mix-blend-mode: overlay; /* Накладывает блик поверх цвета логотипа */
+  background-position: 200% 200%;
+  animation: logoShine 7s infinite; 
   
-  /* Анимация блика: задержка 2 секунды, длится 1.5 сек */
-  animation: logoShine 5s infinite;
+  /* Обрезаем блик строго по кругу, чтобы не было квадратных краев */
+  -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
+  mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
-/* Анимация покачивания (поворот влево-вправо на 3 градуса) */
-@keyframes logoRock {
-  0% { transform: rotate(0deg); }
-  25% { transform: rotate(-3deg); }   /* Влево */
-  50% { transform: rotate(0deg); }
-  75% { transform: rotate(3deg); }    /* Вправо */
+/* =========================================
+   АНИМАЦИЯ ПОКАЧИВАНИЯ (МАЯТНИК)
+   ========================================= */
+@keyframes logoSwing {
+  0%   { transform: rotate(0deg); }
+  
+  /* Наклон влево (чуть дольше) */
+  15%  { transform: rotate(-5deg); }
+  25%  { transform: rotate(-3deg); } 
+  
+  /* Возврат в центр */
+  40%  { transform: rotate(0deg); }
+  
+  /* Наклон вправо (быстрее) */
+  55%  { transform: rotate(4deg); }
+  65%  { transform: rotate(6deg); }
+  
+  /* Возврат в центр и пауза */
+  80%  { transform: rotate(0deg); }
+  
+  /* Микро-наклон влево перед новым циклом */
+  90%  { transform: rotate(-2deg); }
   100% { transform: rotate(0deg); }
 }
 
-/* Анимация блика (проход слева-сверху вправо-сниз) */
+/* =========================================
+   АНИМАЦИЯ БЛИКА (проходит раз в 7 секунд)
+   ========================================= */
 @keyframes logoShine {
-  0% { background-position: 150% 150%; }  /* Ждем (блик далеко) */
-  20% { background-position: 150% 150%; } /* Начинается проход */
-  40% { background-position: -50% -50%; } /* Прошел насквозь */
-  100% { background-position: -50% -50%; } /* Ждем до конца цикла */
-}    
+  0% { background-position: 200% 200%; }
+  15% { background-position: 200% 200%; } /* Пауза перед бликом */
+  25% { background-position: -50% -50%; } /* Быстрый проход */
+  100% { background-position: -50% -50%; } /* Ждем до конца */
+}
   </style>
 </head>
 <body>
@@ -2730,11 +2754,17 @@ if ('serviceWorker' in navigator) {
     checkAppVersion();
   }, 300000);
 
-      reg.onupdatefound = () => {
+            reg.onupdatefound = () => {
         const installingWorker = reg.installing;
         if (!installingWorker) return;
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            
+            // 🔥 РАЗМЫВАЕМ ФОН
+            $('#appScreen').classList.add('app-blur');
+            $('#loginScreen').classList.add('app-blur');
+            $('#splashScreen').classList.add('app-blur');
+
             // Появилось обновление — показываем красивую шторку
             $('#updateModal').classList.add('show');
             lockScroll();
@@ -2742,13 +2772,17 @@ if ('serviceWorker' in navigator) {
             // Обработчик кнопки "Обновить"
             $('#updateConfirmBtn').onclick = () => {
               $('#updateModal').classList.remove('show');
-              unlockScroll();
+              // Размытие НЕ убираем, чтобы фон остался размытым во время reload
               window.location.reload();
             };
 
             // Обработчик кнопки "Позже"
             $('#updateCancelBtn').onclick = () => {
               $('#updateModal').classList.remove('show');
+              // Убираем размытие, если пользователь отложил обновление
+              $('#appScreen').classList.remove('app-blur');
+              $('#loginScreen').classList.remove('app-blur');
+              $('#splashScreen').classList.remove('app-blur');
               unlockScroll();
             };
           }
