@@ -1117,11 +1117,18 @@ async function syncFromCloudInBackground() {
     const localVersion = Number(meta.version) || 0;
 
     if (cloudVersion > localVersion) {
-      // В облаке новее — тянем данные
-      const { data: fresh, error: e2 } = await gasCall({ action: 'load_all' });
-      if (!e2 && fresh) {
-        const normalized = normalizeState(fresh);
-        localStorage.setItem(KEY, JSON.stringify(normalized));
+  const { data: fresh, error: e2 } = await gasCall({ action: 'load_all' });
+  if (!e2 && fresh) {
+    const normalized = normalizeState(fresh);
+    // Не затирать локальные device_id/push_enabled, если на сервере пусто
+    normalized.staff.forEach(p => {
+      const localP = state.staff.find(x => x.id === p.id);
+      if (localP) {
+        if (!p.device_id && localP.device_id) p.device_id = localP.device_id;
+        if (p.push_enabled === undefined) p.push_enabled = localP.push_enabled;
+      }
+    });
+    localStorage.setItem(KEY, JSON.stringify(normalized));
         writeMeta({ version: cloudVersion, lastSync: Date.now() });
         // Обновляем состояние приложения и перерисовываем
         state = normalized;
@@ -1358,37 +1365,30 @@ async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
 
-  // Запрашиваем токен
   const { data: tokenData, error } = await gasCall({ action: 'generate_token', staffId });
   if (!error && tokenData && tokenData.token) {
     localStorage.setItem('horse_crm_jwt', tokenData.token);
   }
 
   person.device_id = deviceId;
-  // push_enabled гарантирован в normalizeState / addStaffBtn
-  gasCallPost({
-    action: 'save_all',
-    state: {
-      staff: state.staff,
-      horses: state.horses,
-      manipulations: state.manipulations,
-      lessons: state.lessons,
-      tasks: state.tasks
-    }
-  });
+  try {
+    await gasCallPost({
+      action: 'save_all',
+      state: { staff: state.staff, horses: state.horses, manipulations: state.manipulations, lessons: state.lessons, tasks: state.tasks }
+    }, 20000);
+  } catch (e) {
+    console.warn('save_all on login:', e);
+  }
   saveState();
   loginAs(staffId);
 
-  // 🔔 Тихое восстановление push-подписки
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
     try {
       if (Notification.permission === 'granted') {
-        await subscribeToPush();          // без тоста
-        await updatePushToggleState();    // актуализирует тоггл
+        await subscribeToPush();
+        await updatePushToggleState();
       }
-    } catch (e) {
-      console.warn('push restore:', e);
-    }
+    } catch (e) { console.warn('push restore:', e); }
   }
 }
 
