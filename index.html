@@ -2543,10 +2543,22 @@ if ('serviceWorker' in navigator) {
   });
 
   navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'NOTIFICATION_CLICK') {
-      console.log('👆 Клик по уведомлению', event.data.data);
-    }
-  });
+  const msg = event.data || {};
+  if (msg.type !== 'NOTIFICATION_CLICK') return;
+
+  console.log('👆 Клик по уведомлению', msg.data);
+
+  // Опционально: переключить раздел по event
+  // (event прокидывается в url уведомления как ?e=..., см. ниже)
+  if (!currentUser) return;
+  const url = (msg.data && msg.data.url) || '';
+  try {
+    const u = new URL(url, location.origin);
+    const evt = u.searchParams.get('e');
+    if (evt === 'lesson_deleted' || evt === 'lesson_changed') switchView('schedule');
+    if (evt === 'task_done' || evt === 'task_assigned') switchView('tasks');
+  } catch (e) {}
+});
 }
 
 // Функция для плавного скрытия сплеша
