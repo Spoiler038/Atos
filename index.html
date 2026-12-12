@@ -491,6 +491,7 @@
   user-select: none;
 }
 
+
 /* ===== АНИМАЦИЯ ЛОГОТИПА ===== */
 .logo-effect-wrap {
   position: relative;
@@ -511,6 +512,37 @@
   animation: logoSwing 6s ease-in-out infinite; 
 }
 
+/* Слой с бликом */
+.logo-shine {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2; /* Поверх картинки */
+  
+  /* Диагональная полоса света */
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0) 35%,
+    rgba(255,255,255,0.3) 47%,
+    rgba(255,255,255,0.9) 50%,
+    rgba(255,255,255,0.3) 53%,
+    rgba(255,255,255,0) 65%
+  );
+  background-size: 250% 250%;
+  background-position: 200% 200%;
+  
+  /* Смешивание: screen делает блик ярким, не перекрывая лошадь белым пятном */
+  mix-blend-mode: screen; 
+  
+  /* Анимация блика (6 секунд) */
+  animation: logoShine 6s ease-in-out infinite;
+  
+  /* Обрезка по кругу */
+  -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
+  mask-image: radial-gradient(circle, white 100%, transparent 100%);
+}
+    
 /* Картинка */
 .logo-img {
   width: 100%;
