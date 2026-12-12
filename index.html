@@ -482,6 +482,73 @@
   animation: hourglassFlip 1.6s ease-in-out infinite;
 }
 .btn.loading { opacity: .85; pointer-events: none; }
+
+    /* Класс для размытия всего приложения */
+.app-blur {
+  filter: blur(4px);
+  pointer-events: none; /* блокируем клики, пока висит обновление */
+  transition: filter 0.3s ease;
+  user-select: none;
+}
+
+/* Обертка логотипа */
+.logo-effect-wrap {
+  position: relative;
+  display: inline-block;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 12px;
+  /* Покачивание: наклон влево-вправо */
+  animation: logoRock 4s ease-in-out infinite;
+}
+
+/* Базовые стили картинки */
+.logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+}
+
+/* Слой с бликом */
+.logo-shine {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  /* Градиент: прозрачный - белый луч - прозрачный */
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0) 30%,
+    rgba(255,255,255,0.4) 45%,
+    rgba(255,255,255,0.8) 50%,
+    rgba(255,255,255,0.4) 55%,
+    rgba(255,255,255,0) 70%
+  );
+  background-size: 250% 250%;
+  background-position: 150% 150%; /* Изначально за пределами */
+  mix-blend-mode: overlay; /* Накладывает блик поверх цвета логотипа */
+  
+  /* Анимация блика: задержка 2 секунды, длится 1.5 сек */
+  animation: logoShine 5s infinite;
+}
+
+/* Анимация покачивания (поворот влево-вправо на 3 градуса) */
+@keyframes logoRock {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }   /* Влево */
+  50% { transform: rotate(0deg); }
+  75% { transform: rotate(3deg); }    /* Вправо */
+  100% { transform: rotate(0deg); }
+}
+
+/* Анимация блика (проход слева-сверху вправо-сниз) */
+@keyframes logoShine {
+  0% { background-position: 150% 150%; }  /* Ждем (блик далеко) */
+  20% { background-position: 150% 150%; } /* Начинается проход */
+  40% { background-position: -50% -50%; } /* Прошел насквозь */
+  100% { background-position: -50% -50%; } /* Ждем до конца цикла */
+}    
   </style>
 </head>
 <body>
@@ -512,9 +579,13 @@
 
     <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
         <div style="text-align:center;margin-bottom:24px;">
-      <img src="icons/android/icon-192x192.png" alt="Логотип клуба" style="width: 96px; height: 96px; margin-bottom: 12px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));">
-      <h1 style="font-family: 'Lobster', cursive; font-size: 2rem; margin: 0 0 4px; color: #f4e3ad;">Конный клуб "Атос"</h1>
-      </div>
+  <!-- Обертка для анимаций логотипа -->
+  <div class="logo-effect-wrap">
+    <img src="icons/android/icon-192x192.png" alt="Логотип клуба" class="logo-img">
+    <div class="logo-shine"></div>
+  </div>
+  <h1 style="font-family: 'Lobster', cursive; font-size: 2rem; margin: 0 0 4px; color: #f4e3ad;">Конный клуб "Атос"</h1>
+</div>
     <div class="card">
       <h2>Вход</h2>
             <div class="field">
@@ -937,16 +1008,23 @@ async function checkAppVersion() {
     const localVersion = Number(localStorage.getItem('horse_crm_app_ver') || 1);
 
     if (serverVersion > localVersion) {
-      console.log(`🔄 Обновление приложения: ${localVersion} → ${serverVersion}`);
-      localStorage.setItem('horse_crm_app_ver', serverVersion);
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(KEY_META);
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        for (let reg of regs) { await reg.update(); }
-      }
-      window.location.reload();
-    } else {
+  console.log(`🔄 Обновление приложения: ${localVersion} → ${serverVersion}`);
+  localStorage.setItem('horse_crm_app_ver', serverVersion);
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(KEY_META);
+  
+  // Размываем перед перезагрузкой
+  const app = document.getElementById('appScreen');
+  if (app) app.classList.add('app-blur');
+  const login = document.getElementById('loginScreen');
+  if (login) login.classList.add('app-blur');
+
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    for (let reg of regs) { await reg.update(); }
+  }
+  window.location.reload();
+} else {
       localStorage.setItem('horse_crm_app_ver', serverVersion);
     }
   } catch (e) {
