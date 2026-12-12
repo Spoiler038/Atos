@@ -1,5 +1,5 @@
 /* Service Worker: кешируем оболочку, остальное — network-first */
-const CACHE_VERSION = 'kcrm-v38';
+const CACHE_VERSION = 'kcrm-v39';
 const PRECACHE = [
   './',
   './index.html',
