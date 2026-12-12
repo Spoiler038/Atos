@@ -1868,15 +1868,23 @@ $('#lessonSave').addEventListener('click', () => {
     return toast(`Конфликт: ${hName} уже занята в ${conflict.time}`, false);
   }
 
-  // 3. СОХРАНЕНИЕ
+    // 3. СОХРАНЕНИЕ
   if (editingLessonId) {
     const l = state.lessons.find(x => x.id === editingLessonId);
     if (!l) return;
+    const changed = (l.date !== date || l.time !== time || l.horseId !== horseId);
     Object.assign(l, { date, time, horseId, trainerId, student, duration });
+    saveState();
+    // Уведомляем тренера и исполнителей об изменении (бэкенд сам решит silent/visible)
+    if (changed) {
+      gasCall({
+        action: 'notify_lesson_changed',
+        lessonId: editingLessonId
+      });
+    }
   } else {
     const newId = uid('l');
     state.lessons.push({ id: newId, date, time, horseId, trainerId, student, duration });
-    // Создаем задачи для новой тренировки
     ['pre', 'post'].forEach(phase => {
       state.manipulations[phase].forEach(m => {
         state.tasks.push({
@@ -1885,23 +1893,17 @@ $('#lessonSave').addEventListener('click', () => {
         });
       });
     });
+    saveState();
+    if (trainerId && trainerId !== currentUser.staffId) {
+      const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+      gasCall({
+        action: 'send_push_to_staff',
+        staffId: trainerId,
+        title: '📅 Новая тренировка',
+        body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+      });
+    }
   }
-
-  saveState();
-  // Отправляем пуш тренеру
-if (trainerId && trainerId !== currentUser.staffId) {
-  const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
-  gasCall({
-    action: 'send_push_to_staff',
-    staffId: trainerId,
-    title: '📅 Новая тренировка',
-    body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
-  });
-}
-  closeLessonModal();
-  toast(editingLessonId ? 'Тренировка обновлена' : 'Тренировка добавлена', true);
-  renderCalendar();
-});
   
 $('#lessonDelete').addEventListener('click', () => {
   if (!editingLessonId) return;
@@ -1917,19 +1919,26 @@ $('#deleteLessonCancel').addEventListener('click', () => {
 });
 
 // Подтверждение удаления
-$('#deleteLessonConfirm').addEventListener('click', () => {
+$('#deleteLessonConfirm').addEventListener('click', async () => {
   if (!editingLessonId) return;
-  
-  // Удаляем данные
-  state.lessons = state.lessons.filter(l => l.id !== editingLessonId);
-  state.tasks = state.tasks.filter(t => t.lessonId !== editingLessonId);
+  const idToDelete = editingLessonId;
+
+  // 1) Сначала уведомляем бэкенд, ПОКА данные ещё в таблице
+  try {
+    await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete });
+  } catch (e) {
+    console.warn('notify_lesson_deleted:', e);
+  }
+
+  // 2) Затем удаляем локально и сохраняем
+  state.lessons = state.lessons.filter(l => l.id !== idToDelete);
+  state.tasks = state.tasks.filter(t => t.lessonId !== idToDelete);
   saveState();
-  
-  // Закрываем всё и обновляем календарь
+
+  // 3) Закрываем всё
   $('#deleteLessonModal').classList.remove('show');
   unlockScroll();
   editingLessonId = null;
-  
   renderCalendar();
   toast('Тренировка удалена', true);
 });
@@ -2513,18 +2522,43 @@ async function testGasConnection() {
 
  // Обработчик пушей для обновления интерфейса
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data && event.data.type === 'PUSH_RECEIVED') {
-      // Пуш получен — обновляем данные из облака
-      console.log('📩 Пуш получен, обновляем данные');
-      syncFromCloudInBackground();
+  navigator.serviceWorker.addEventListener('message', async (event) => {
+    const msg = event.data || {};
+    if (msg.type !== 'PUSH_RECEIVED') return;
+
+    // 1) Подтянуть свежие данные, если версия на сервере новее
+    try {
+      const { data: ver } = await gasCall({ action: 'get_version' }, 8000);
+      const meta = readMeta();
+      const cloudV = Number(ver && ver.version) || 0;
+      const localV = Number(meta.version) || 0;
+      if (cloudV > localV) {
+        const { data: fresh } = await gasCall({ action: 'load_all' });
+        if (fresh) {
+          state = normalizeState(fresh);
+          localStorage.setItem(KEY, JSON.stringify(state));
+          writeMeta({ version: cloudV, lastSync: Date.now() });
+        }
+      }
+    } catch (e) { /* offline — работаем на кеше */ }
+
+    // 2) Перерисовать активный раздел
+    if (currentUser) {
+      const activeView = document.querySelector('#bottomNav .nav-btn.active');
+      const view = activeView ? activeView.dataset.view : null;
+      if (view === 'schedule') renderCalendar();
+      if (view === 'tasks') renderTasks();
+      if (view === 'horses') renderHorsesView();
+      if (view === 'admin') renderAdmin();
     }
+  });
+
+  navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'NOTIFICATION_CLICK') {
-      // Клик по уведомлению — переходим на нужную вкладку
       console.log('👆 Клик по уведомлению', event.data.data);
     }
   });
-} 
+}
 
 // Функция для плавного скрытия сплеша
 function hideSplash() {
