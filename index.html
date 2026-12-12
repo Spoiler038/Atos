@@ -1829,7 +1829,7 @@ function closeLessonModal() {
   unlockScroll();
 }
 
-$('#lessonSave').addEventListener('click', () => {
+$('#lessonSave').addEventListener('click', async () => {
   const date = $('#lessonDate').value;
   const time = $('#lessonTime').value;
   const horseId = $('#lessonHorse').value;
@@ -2512,35 +2512,45 @@ async function testGasConnection() {
  // Обработчик пушей для обновления интерфейса
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (event) => {
-    const msg = event.data || {};
-    if (msg.type !== 'PUSH_RECEIVED') return;
+  const msg = event.data || {};
+  if (msg.type !== 'PUSH_RECEIVED') return;
 
-    // 1) Подтянуть свежие данные, если версия на сервере новее
+  // Для событий тренировок — всегда тянем load_all (версия в пуше может быть старой)
+  const forceReload = (msg.event === 'lesson_changed' || msg.event === 'lesson_deleted');
+
+  let needReload = forceReload;
+  if (!needReload) {
     try {
       const { data: ver } = await gasCall({ action: 'get_version' }, 8000);
       const meta = readMeta();
       const cloudV = Number(ver && ver.version) || 0;
       const localV = Number(meta.version) || 0;
-      if (cloudV > localV) {
-        const { data: fresh } = await gasCall({ action: 'load_all' });
-        if (fresh) {
-          state = normalizeState(fresh);
-          localStorage.setItem(KEY, JSON.stringify(state));
-          writeMeta({ version: cloudV, lastSync: Date.now() });
-        }
-      }
-    } catch (e) { /* offline — работаем на кеше */ }
+      needReload = cloudV > localV;
+    } catch (e) {}
+  }
 
-    // 2) Перерисовать активный раздел
-    if (currentUser) {
-      const activeView = document.querySelector('#bottomNav .nav-btn.active');
-      const view = activeView ? activeView.dataset.view : null;
-      if (view === 'schedule') renderCalendar();
-      if (view === 'tasks') renderTasks();
-      if (view === 'horses') renderHorsesView();
-      if (view === 'admin') renderAdmin();
-    }
-  });
+  if (needReload) {
+    try {
+      // Небольшая задержка, чтобы save_all успел записаться (если notify ушёл раньше)
+      await new Promise(r => setTimeout(r, 800));
+      const { data: fresh } = await gasCall({ action: 'load_all' });
+      if (fresh) {
+        state = normalizeState(fresh);
+        localStorage.setItem(KEY, JSON.stringify(state));
+        writeMeta({ version: fresh.version || 0, lastSync: Date.now() });
+      }
+    } catch (e) {}
+  }
+
+  if (currentUser) {
+    const activeView = document.querySelector('#bottomNav .nav-btn.active');
+    const view = activeView ? activeView.dataset.view : null;
+    if (view === 'schedule') renderCalendar();
+    if (view === 'tasks') renderTasks();
+    if (view === 'horses') renderHorsesView();
+    if (view === 'admin') renderAdmin();
+  }
+});
 
   navigator.serviceWorker.addEventListener('message', (event) => {
   const msg = event.data || {};
