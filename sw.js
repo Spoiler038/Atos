@@ -1,5 +1,5 @@
 /* Service Worker: кешируем оболочку, остальное — network-first */
-const CACHE_VERSION = 'kcrm-v35';
+const CACHE_VERSION = 'kcrm-v38';
 const PRECACHE = [
   './',
   './index.html',
@@ -36,7 +36,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // GAS и сторонние API — не кешируем
   if (
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('googleusercontent.com') ||
@@ -45,7 +44,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Навигационные запросы: network-first, офлайн — из кеша
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(res => {
@@ -57,7 +55,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Всё остальное — cache-first с фоновым обновлением
   event.respondWith(
     caches.match(req).then(cached => {
       const network = fetch(req).then(res => {
@@ -72,14 +69,55 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-/* ===== PUSH (приём уведомлений) ===== */
+/* ===== PUSH ===== */
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { title: 'Конный клуб', body: event.data ? event.data.text() : '' };
+  }
+
+  // Парсим метаданные из url (Способ A — воркер не трогаем)
+  let silent = data.silent === true || data.dataOnly === true;
+  let evt = data.event || 'default';
+  let lessonId = data.lessonId || '';
+  let version = data.version || 0;
+  try {
+    const u = new URL(data.url || './', self.location.origin);
+    if (u.searchParams.get('s') === '1') silent = true;
+    if (u.searchParams.get('e')) evt = u.searchParams.get('e');
+    if (u.searchParams.get('l')) lessonId = u.searchParams.get('l');
+    if (u.searchParams.get('v')) version = Number(u.searchParams.get('v')) || 0;
+  } catch (e) {}
+
   const title = data.title || 'Конный клуб';
   const body = data.body || data.message || '';
   const url = data.url || './';
 
-  event.waitUntil(
+  // 1. Всегда уведомляем открытые окна (рефреш интерфейса)
+  const notifyClients = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then(clients => {
+      clients.forEach(client => {
+        client.postMessage({
+          type: 'PUSH_RECEIVED',
+          event: evt,
+          lessonId: lessonId,
+          version: version
+        });
+      });
+    });
+
+  // 2. Silent/data-only — баннер не показываем, только рефреш
+  if (silent) {
+    event.waitUntil(notifyClients);
+    return;
+  }
+
+  // 3. Обычный видимый пуш
+  event.waitUntil(Promise.all([
+    notifyClients,
     self.registration.showNotification(title, {
       body: body,
       icon: './icons/android/icon-192x192.png',
@@ -88,14 +126,7 @@ self.addEventListener('push', (event) => {
       data: { url: url },
       actions: [{ action: 'open', title: 'Открыть' }]
     })
-  );
-
-  // Отправляем сообщение во все открытые окна приложения
-  self.clients.matchAll({ type: 'window' }).then(clients => {
-    clients.forEach(client => {
-      client.postMessage({ type: 'PUSH_RECEIVED', data });
-    });
-  });
+  ]));
 });
 
 /* ===== NOTIFICATION CLICK ===== */
@@ -105,13 +136,11 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
-      // Ищем уже открытое окно приложения
       const appClient = clientList.find(c => c.url.includes(self.location.origin));
       if (appClient && 'focus' in appClient) {
         appClient.postMessage({ type: 'NOTIFICATION_CLICK', data: event.notification.data });
         return appClient.focus();
       }
-      // Если окна нет — открываем новое
       return self.clients.openWindow(urlToOpen);
     })
   );
