@@ -1234,7 +1234,7 @@ async function manualSync() {
       writeMeta({ version: cloudVersion, lastSync: Date.now() });
       state = normalized;
       renderAllAfterSync();
-      toast('Загружено из облака', true);
+      toast('Данные обновлены', true);
     } else {
       // Локально не старее — отправляем
       const { data, error } = await gasCallPost({
