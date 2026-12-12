@@ -472,6 +472,16 @@
 #pushToggle:checked + span + span {
   left: 25px !important;
 }
+
+    @keyframes hourglassFlip {
+  0%, 45% { transform: rotate(0deg); }
+  55%, 100% { transform: rotate(180deg); }
+}
+.btn.loading .hourglass {
+  display: inline-block;
+  animation: hourglassFlip 1.6s ease-in-out infinite;
+}
+.btn.loading { opacity: .85; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -1428,12 +1438,27 @@ $('#passCancelBtn').addEventListener('click', () => {
 
 // Кнопка "Войти" в шторке пароля
 $('#passSubmitBtn').addEventListener('click', async () => {
+  const btn = $('#passSubmitBtn');
+  if (btn.classList.contains('loading')) return;
+
   const person = state.staff.find(s => s.id === loginAttemptId);
   if (!person) return;
-  
+
   const inputPass = String($('#loginPassword').value).trim();
 
-  // Если это режим сброса (короткий код)
+  // ---------- helpers ----------
+  const setLoading = (on) => {
+    if (on) {
+      btn.classList.add('loading');
+      btn.dataset.origText = btn.textContent;
+      btn.innerHTML = '<span class="hourglass">⏳</span> Вход...';
+    } else {
+      btn.classList.remove('loading');
+      btn.textContent = btn.dataset.origText || 'Войти';
+    }
+  };
+
+  // ---------- ветка 1: режим сброса (короткий код) ----------
   if (person.password_hash && person.password_hash.length < 10) {
     if (inputPass !== person.password_hash) {
       toast('Неверный код сброса', false);
@@ -1441,36 +1466,38 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
     // Код верный — просим придумать новый пароль
     toast('Код верный! Теперь придумайте новый пароль.', true);
-    person.password_hash = ''; // Стираем код, теперь пароля нет
+    person.password_hash = '';
     saveState();
-    renderAdmin(); // Обновляем админку, если открыта
-    // Меняем заголовок шторки на "Создайте пароль"
+    renderAdmin();
     $('#passwordModal').querySelector('h3').textContent = 'Создайте пароль';
-    $('#passSubmitBtn').textContent = 'Сохранить';
+    btn.textContent = 'Сохранить';
     $('#loginPassword').value = '';
     $('#loginPassword').placeholder = 'Придумайте пароль (мин. 4 символа)';
     return;
   }
-  
-  // Если у человека НЕТ пароля — значит он его сейчас придумал
+
+  // ---------- ветка 2: создание нового пароля ----------
   if (!person.password_hash) {
     if (inputPass.length < 4) {
       toast('Пароль должен быть не менее 4 символов', false);
       return;
     }
-    
-    // Сохраняем новый пароль
     person.password_hash = await hashPassword(inputPass);
     saveState();
     toast('Пароль успешно создан!', true);
-    
     $('#passwordModal').classList.remove('show');
     unlockScroll();
-    doLogin(loginAttemptId);
+
+    setLoading(true);
+    try {
+      await doLogin(loginAttemptId);
+    } finally {
+      setLoading(false);
+    }
     return;
   }
 
-  // Если пароль ЕСТЬ — проверяем
+  // ---------- ветка 3: обычный вход ----------
   const inputHash = await hashPassword(inputPass);
   if (inputHash !== person.password_hash) {
     toast('Неверный пароль', false);
@@ -1478,10 +1505,16 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     $('#loginPassword').focus();
     return;
   }
-  
+
   $('#passwordModal').classList.remove('show');
   unlockScroll();
-  doLogin(loginAttemptId);
+
+  setLoading(true);
+  try {
+    await doLogin(loginAttemptId);
+  } finally {
+    setLoading(false);
+  }
 });
 
 // Вход по Enter в поле пароля
