@@ -515,63 +515,65 @@
   filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
 }
 
-/* Блик */
+/* Блик (диагональная полоска света) */
 .logo-shine {
   position: absolute;
-  top: -5%; left: -5%; right: -5%; bottom: -5%;
+  top: -10%; left: -10%; right: -10%; bottom: -10%;
   border-radius: 50%;
   pointer-events: none;
-  /* Градиент блика */
+  
+  /* Градиент: делаем полоску света УЖЕ */
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0) 35%,
-    rgba(255,255,255,0.5) 48%,
-    rgba(255,255,255,0.9) 50%,
-    rgba(255,255,255,0.5) 52%,
-    rgba(255,255,255,0) 65%
+    rgba(255,255,255,0) 40%,
+    rgba(255,255,255,0.1) 47%,
+    rgba(255,255,255,0.6) 50%,
+    rgba(255,255,255,0.1) 53%,
+    rgba(255,255,255,0) 60%
   );
-  background-size: 250% 250%;
-  background-position: 200% 200%;
-  animation: logoShine 7s infinite; 
+  background-size: 300% 300%; /* Увеличиваем размер, чтобы полоска была длинной */
+  background-position: 150% 150%;
   
-  /* Обрезаем блик строго по кругу, чтобы не было квадратных краев */
+  mix-blend-mode: screen; /* Режим наложения: только осветляет, сохраняя текстуру */
+  
+  /* Анимация: 6 секунд всего цикла */
+  animation: logoShine 6s ease-in-out infinite;
+  
+  /* Обрезка по кругу */
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
-/* =========================================
-   АНИМАЦИЯ ПОКАЧИВАНИЯ (МАЯТНИК)
-   ========================================= */
+/* Наклон влево-вправо (оставляем как было, но чуть медленнее) */
+.logo-swing {
+  width: 100%;
+  height: 100%;
+  animation: logoSwing 12s ease-in-out infinite; /* 12 секунд на полный цикл (медленно и плавно) */
+}
+
 @keyframes logoSwing {
   0%   { transform: rotate(0deg); }
-  
-  /* Наклон влево (чуть дольше) */
-  15%  { transform: rotate(-5deg); }
-  25%  { transform: rotate(-3deg); } 
-  
-  /* Возврат в центр */
+  15%  { transform: rotate(-4deg); }
   40%  { transform: rotate(0deg); }
-  
-  /* Наклон вправо (быстрее) */
   55%  { transform: rotate(4deg); }
-  65%  { transform: rotate(6deg); }
-  
-  /* Возврат в центр и пауза */
   80%  { transform: rotate(0deg); }
-  
-  /* Микро-наклон влево перед новым циклом */
-  90%  { transform: rotate(-2deg); }
+  90%  { transform: rotate(-1.5deg); }
   100% { transform: rotate(0deg); }
 }
 
 /* =========================================
-   АНИМАЦИЯ БЛИКА (проходит раз в 7 секунд)
+   ПЛАВНЫЙ БЛИК (диагональная полоска)
    ========================================= */
 @keyframes logoShine {
-  0% { background-position: 200% 200%; }
-  15% { background-position: 200% 200%; } /* Пауза перед бликом */
-  25% { background-position: -50% -50%; } /* Быстрый проход */
-  100% { background-position: -50% -50%; } /* Ждем до конца */
+  /* Блик стоит на месте (ждем) */
+  0% { background-position: 150% 150%; }
+  20% { background-position: 150% 150%; } 
+  
+  /* Блик плавно проходит за 2 секунды */
+  55% { background-position: -50% -50%; } 
+  
+  /* Блик ушел (ждем до конца 6-секундного цикла) */
+  100% { background-position: -50% -50%; }
 }
   </style>
 </head>
