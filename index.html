@@ -2581,7 +2581,7 @@ async function testGasConnection() {
     return;
   }
 
-  updateSplashProgress(40, 'Скачивание данных...');
+  updateSplashProgress(40, 'Загрузка данных...');
   const { data: loadRes, error: loadError } = await gasCall({ action: 'load_all' });
 
   if (loadError) {
