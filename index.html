@@ -2030,24 +2030,52 @@ $('#deleteLessonCancel').addEventListener('click', () => {
 // Подтверждение удаления
 $('#deleteLessonConfirm').addEventListener('click', async () => {
   if (!editingLessonId) return;
+  
+  const btn = $('#deleteLessonConfirm');
+  if (btn.classList.contains('loading')) return; // Защита от двойного клика
+  
   const idToDelete = editingLessonId;
+  const origText = btn.textContent;
 
-  // 1) Сначала уведомляем бэкенд, ПОКА данные ещё в таблице
+  // 1. Включаем загрузку и размываем фон
+  btn.classList.add('loading');
+  btn.innerHTML = '<span class="hourglass">⏳</span> Удаление...';
+  
+  $('#appScreen').classList.add('app-blur');
+  $('#loginScreen').classList.add('app-blur');
+  $('#splashScreen').classList.add('app-blur');
+  $('#deleteLessonModal').classList.add('app-blur'); // Размываем и саму модалку
+
   try {
+    // 2. Сначала уведомляем бэкенд, ПОКА данные ещё в таблице
     await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete });
   } catch (e) {
     console.warn('notify_lesson_deleted:', e);
   }
 
-  // 2) Затем удаляем локально и сохраняем
+  // 3. Затем удаляем локально и сохраняем
   state.lessons = state.lessons.filter(l => l.id !== idToDelete);
   state.tasks = state.tasks.filter(t => t.lessonId !== idToDelete);
   saveState();
 
-  // 3) Закрываем всё
+  // Даем небольшую паузу, чтобы пользователь увидел, что удаление прошло
+  await new Promise(r => setTimeout(r, 400));
+
+  // 4. Закрываем всё и убираем размытие
   $('#deleteLessonModal').classList.remove('show');
   unlockScroll();
   editingLessonId = null;
+  
+  // Убираем размытие
+  $('#appScreen').classList.remove('app-blur');
+  $('#loginScreen').classList.remove('app-blur');
+  $('#splashScreen').classList.remove('app-blur');
+  $('#deleteLessonModal').classList.remove('app-blur');
+
+  // Возвращаем кнопку в исходное состояние
+  btn.classList.remove('loading');
+  btn.textContent = origText;
+
   renderCalendar();
   toast('Тренировка удалена', true);
 });
