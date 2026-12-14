@@ -119,19 +119,7 @@
       max-width: 480px;
       margin: 0 auto;
     }
-    .nav-btn {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 10px; /* Уменьшили шрифт с 11px */
-  color: var(--muted);
-  padding: 6px 2px; /* Уменьшили боковые отступы с 0 до 2px */
-  letter-spacing: -0.2px; /* Чуть сжали текст */
-}
-    .nav-btn .ico { font-size: 20px; line-height: 1; }
+    
     .nav-btn.active { color: var(--accent-2); }
     .nav-btn.active .ico { transform: scale(1.1); }
 
@@ -578,48 +566,111 @@
   55%  { background-position: -50% -50%; } /* Плавный проход по диагонали */
   100% { background-position: -50% -50%; } /* Ждем до конца цикла */
 }
-    /* Эффект пузыря для активной кнопки */
-.nav-btn .ico {
+    /* ===== НИЖНЯЯ НАВИГАЦИЯ (LIQUID BUBBLE) ===== */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+  max-width: 480px;
+  margin: 0 auto;
+  overflow: hidden; /* Важно, чтобы пузырь не вылезал за края */
+}
+
+.nav-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Контейнер внутри кнопки (иконка + текст) */
+.nav-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 16px; /* Закругление для пузыря */
   position: relative;
   z-index: 2;
+  width: 90%; /* Чтобы пузырь не касался краев экрана */
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Свечение вокруг иконки, когда кнопка активна */
-.nav-btn.active .ico {
-  transform: scale(1.15) translateY(-2px);
-}
+.nav-btn .ico { font-size: 20px; line-height: 1; transition: transform 0.3s ease; }
+.nav-btn .nav-label { font-size: 10px; color: var(--muted); transition: color 0.3s ease; }
 
-/* Сама "капля" */
-.nav-btn .ico::before {
+/* Сама "капля" (фоновый слой) */
+.nav-content::before {
   content: '';
   position: absolute;
-  inset: -8px; /* Размер капли вокруг иконки */
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(217, 119, 6, 0.3) 0%, rgba(217, 119, 6, 0) 70%);
-  border: 1px solid rgba(217, 119, 6, 0.5);
+  inset: 0;
+  border-radius: 16px;
+  background: rgba(217, 119, 6, 0.15); /* Цвет капли */
+  border: 1px solid rgba(217, 119, 6, 0.4); /* Границы капли */
   opacity: 0;
-  transform: scale(0.5);
-  transition: all 0.4s ease;
   z-index: -1;
   pointer-events: none;
+  transition: all 0.4s ease;
 }
 
-/* Когда кнопка активна — показываем каплю */
-.nav-btn.active .ico::before {
+/* Активное состояние */
+.nav-btn.active .ico { transform: scale(1.1) translateY(-1px); }
+.nav-btn.active .nav-label { color: var(--accent-2); font-weight: 600; }
+.nav-btn.active .nav-content::before {
   opacity: 1;
   transform: scale(1);
 }
 
-/* Анимация "надувания" капли при клике */
-@keyframes bubblePop {
-  0% { transform: scale(0.8); opacity: 0.8; }
-  50% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+/* =========================================
+   АНИМАЦИЯ ПЕРЕТЕКАНИЯ (ВЛЕВО / ВПРАВО)
+   ========================================= */
+
+/* Если двигаемся ВПРАВО: старая кнопка теряет границы слева, новая приобретает слева */
+.nav-btn.dir-left-leave .nav-content::before {
+  animation: bubbleLeaveLeft 0.4s ease forwards;
+}
+.nav-btn.dir-right-enter .nav-content::before {
+  animation: bubbleEnterRight 0.4s ease forwards;
 }
 
-.nav-btn.bubble-anim .ico::before {
-  animation: bubblePop 0.4s ease forwards;
+/* Если двигаемся ВЛЕВО: старая кнопка теряет границы справа, новая приобретает справа */
+.nav-btn.dir-right-leave .nav-content::before {
+  animation: bubbleLeaveRight 0.4s ease forwards;
+}
+.nav-btn.dir-left-enter .nav-content::before {
+  animation: bubbleEnterLeft 0.4s ease forwards;
+}
+
+@keyframes bubbleLeaveLeft {
+  0% { opacity: 1; transform: scale(1); clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; transform: scale(0.9); clip-path: inset(0 0 0 100%); }
+}
+
+@keyframes bubbleEnterRight {
+  0% { opacity: 0; transform: scale(0.8); clip-path: inset(0 100% 0 0); }
+  100% { opacity: 1; transform: scale(1); clip-path: inset(0 0 0 0); }
+}
+
+@keyframes bubbleLeaveRight {
+  0% { opacity: 1; transform: scale(1); clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; transform: scale(0.9); clip-path: inset(0 100% 0 0); }
+}
+
+@keyframes bubbleEnterLeft {
+  0% { opacity: 0; transform: scale(0.8); clip-path: inset(0 0 0 100%); }
+  100% { opacity: 1; transform: scale(1); clip-path: inset(0 0 0 0); }
 }
   </style>
 </head>
@@ -769,12 +820,37 @@
         </div>
       
     <nav class="bottom-nav" id="bottomNav">
-      <button class="nav-btn" data-view="schedule"><span class="ico">📅</span>Расписание</button>
-      <button class="nav-btn" data-view="tasks"><span class="ico">✅</span>Задачи</button>
-      <button class="nav-btn" data-view="horses"><span class="ico">🐎</span>Лошади</button>
-      <button class="nav-btn" data-view="admin"><span class="ico">⚙️</span>Админ</button>
-      <button class="nav-btn" data-view="settings"><span class="ico">🛠️</span>Настройки</button>
-    </nav>
+  <button class="nav-btn" data-view="schedule">
+    <div class="nav-content">
+      <span class="ico">📅</span>
+      <span class="nav-label">Расписание</span>
+    </div>
+  </button>
+  <button class="nav-btn" data-view="tasks">
+    <div class="nav-content">
+      <span class="ico">✅</span>
+      <span class="nav-label">Задачи</span>
+    </div>
+  </button>
+  <button class="nav-btn" data-view="horses">
+    <div class="nav-content">
+      <span class="ico">🐎</span>
+      <span class="nav-label">Лошади</span>
+    </div>
+  </button>
+  <button class="nav-btn" data-view="admin">
+    <div class="nav-content">
+      <span class="ico">⚙️</span>
+      <span class="nav-label">Админ</span>
+    </div>
+  </button>
+  <button class="nav-btn" data-view="settings">
+    <div class="nav-content">
+      <span class="ico">🛠️</span>
+      <span class="nav-label">Настройки</span>
+    </div>
+  </button>
+</nav>
         
       </div> <!-- Закрывается viewAdmin -->
 
