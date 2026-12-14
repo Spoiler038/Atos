@@ -1783,17 +1783,26 @@ function switchView(view) {
   }
 }
 
-$$('#bottomNav .nav-btn').forEach(b => b.addEventListener('click', () => {
-  const view = b.dataset.view;
+$$('#bottomNav .nav-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    const view = b.dataset.view;
+    
+    // Если мы уже на этой вкладке и это "Расписание" — прыгаем на сегодня
+    if (view === 'schedule' && b.classList.contains('active')) {
+      goToToday();
+    } else {
+      // Снимаем классы анимации со всех кнопок
+      $$('#bottomNav .nav-btn').forEach(x => x.classList.remove('bubble-anim'));
+      
+      // Включаем анимацию только на нажатой кнопке
+      b.classList.add('bubble-anim');
+      
+      // Переключаем экран
+      switchView(view);
+    }
+  });
+});
   
-  // Если мы уже на этой вкладке и это "Расписание" — прыгаем на сегодня
-  if (view === 'schedule' && b.classList.contains('active')) {
-    goToToday();
-  } else {
-    switchView(view);
-  }
-}));
-
 /* ===== РАСПИСАНИЕ ===== */
 $$('.cal-modes button').forEach(b => {
   b.addEventListener('click', () => {
