@@ -1859,23 +1859,44 @@ function switchView(view) {
   }
 }
 
-$$('#bottomNav .nav-btn').forEach(b => {
+$$('#bottomNav .nav-btn').forEach((b, index) => {
   b.addEventListener('click', () => {
     const view = b.dataset.view;
+    const wasActive = b.classList.contains('active');
     
     // Если мы уже на этой вкладке и это "Расписание" — прыгаем на сегодня
-    if (view === 'schedule' && b.classList.contains('active')) {
+    if (view === 'schedule' && wasActive) {
       goToToday();
-    } else {
-      // Снимаем классы анимации со всех кнопок
-      $$('#bottomNav .nav-btn').forEach(x => x.classList.remove('bubble-anim'));
-      
-      // Включаем анимацию только на нажатой кнопке
-      b.classList.add('bubble-anim');
-      
-      // Переключаем экран
-      switchView(view);
+      return;
     }
+
+    // Находим индекс текущей активной кнопки (если есть)
+    const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
+    let activeIndex = -1;
+    if (activeBtn) {
+      activeIndex = Array.from(activeBtn.parentNode.children).indexOf(activeBtn);
+    }
+
+    // Удаляем классы анимации у всех кнопок
+    $$('#bottomNav .nav-btn').forEach(btn => {
+      btn.classList.remove('dir-left-leave', 'dir-right-enter', 'dir-right-leave', 'dir-left-enter');
+    });
+
+    // Запускаем анимацию, если это переключение, а не первое открытие
+    if (activeIndex !== -1 && activeIndex !== index) {
+      if (index > activeIndex) {
+        // Двигаемся ВПРАВО
+        activeBtn.classList.add('dir-left-leave');
+        b.classList.add('dir-right-enter');
+      } else {
+        // Двигаемся ВЛЕВО
+        activeBtn.classList.add('dir-right-leave');
+        b.classList.add('dir-left-enter');
+      }
+    }
+
+    // Переключаем экран
+    switchView(view);
   });
 });
   
