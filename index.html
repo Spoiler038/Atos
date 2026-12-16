@@ -2364,8 +2364,9 @@ $('#lessonSave').addEventListener('click', async () => {
       });
     });
     saveState();
+const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+
 if (trainerId && trainerId !== currentUser.staffId) {
-  const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
   gasCall({
     action: 'send_push_to_staff',
     staffId: trainerId,
@@ -2373,6 +2374,7 @@ if (trainerId && trainerId !== currentUser.staffId) {
     body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
   });
 }
+
 // Уведомляем других владельцев
 gasCall({
   action: 'notify_lesson_created',
