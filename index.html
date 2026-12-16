@@ -531,24 +531,22 @@
     rgba(255,255,255,0.4) 52%,
     rgba(255,255,255,0) 58%
   );
-  /* Фиксированный размер фона в пикселях — предсказуемо */
-  background-size: 300px 300px;
-  /* Стартовое положение — далеко за правым нижним углом */
-  background-position: 250px 250px;
+  /* Размер фона 300% — блик точно улетает за пределы круга */
+  background-size: 300% 300%;
   transform: translateZ(1px);
   mix-blend-mode: screen;
   
-  /* Цикл 14 секунд: 3 сек пауза → 3 сек пролёт → 8 сек пауза */
-  animation: logoShine 14s linear infinite;
+  /* Цикл 12 секунд: 3 сек пауза → 4 сек пролёт → 5 сек пауза */
+  animation: logoShine 12s linear infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  0%, 20%   { background-position: 250px 250px; }     /* пауза 2.8 сек */
-  45%       { background-position: -250px -250px; }   /* пролёт 3.5 сек */
-  100%      { background-position: -250px -250px; }   /* пауза 7.7 сек */
+  0%, 25%   { background-position: 200% 200%; }   /* пауза 3 сек */
+  58%       { background-position: -100% -100%; } /* пролёт 4 сек */
+  100%      { background-position: -100% -100%; } /* пауза 5 сек */
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
@@ -2038,34 +2036,23 @@ async function updateVersionInfo() {
   const verAppEl = $('#verApp');
   if (!verGasEl) return;
 
-  // GAS-версия (APP_CLIENT_VERSION)
+  // 1. Версия GAS (APP_CLIENT_VERSION)
   try {
     const { data } = await gasCall({ action: 'get_app_version' }, 5000);
-    if (data && data.version) verGasEl.textContent = String(data.version);
+    if (data && data.version) verGasEl.textContent = 'v' + data.version;
     else verGasEl.textContent = '?';
   } catch (e) { verGasEl.textContent = '?'; }
 
-  // Версия приложения из localStorage
+  // 2. Версия приложения из localStorage
   verAppEl.textContent = localStorage.getItem('horse_crm_app_ver') || '1';
 
-  // Версия SW (CACHE_VERSION) — читаем из активного SW через postMessage
-  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-    try {
-      const swVersion = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve('?'), 1500);
-        const handler = (event) => {
-          if (event.data && event.data.type === 'SW_VERSION') {
-            clearTimeout(timer);
-            navigator.serviceWorker.removeEventListener('message', handler);
-            resolve(event.data.version || '?');
-          }
-        };
-        navigator.serviceWorker.addEventListener('message', handler);
-        navigator.serviceWorker.controller.postMessage({ action: 'GET_VERSION' });
-      });
-      verSwEl.textContent = swVersion;
-    } catch (e) { verSwEl.textContent = '?'; }
-  } else {
+  // 3. Версия SW (CACHE_VERSION) — читаем sw.js из сети
+  try {
+    const res = await fetch('./sw.js', { cache: 'no-store' });
+    const text = await res.text();
+    const m = text.match(/CACHE_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    verSwEl.textContent = m ? m[1] : '—';
+  } catch (e) {
     verSwEl.textContent = '?';
   }
 }
