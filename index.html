@@ -531,22 +531,25 @@
     rgba(255,255,255,0.4) 52%,
     rgba(255,255,255,0) 58%
   );
-  /* Размер фона 300% — блик точно улетает за пределы круга */
-  background-size: 300% 300%;
+  /* Большой размер фона — блик точно улетает далеко за пределы */
+  background-size: 400% 400%;
   transform: translateZ(1px);
   mix-blend-mode: screen;
   
-  /* Цикл 12 секунд: 3 сек пауза → 4 сек пролёт → 5 сек пауза */
-  animation: logoShine 12s linear infinite;
+  /* 16 секунд на цикл */
+  animation: logoShine 16s linear infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  0%, 25%   { background-position: 200% 200%; }   /* пауза 3 сек */
-  58%       { background-position: -100% -100%; } /* пролёт 4 сек */
-  100%      { background-position: -100% -100%; } /* пауза 5 сек */
+  /* 0-30%: пауза (блик за пределами) */
+  0%, 30%    { background-position: 400% 400%; }
+  /* 30-65%: плавный пролёт (5.6 сек из 16) */
+  65%        { background-position: -300% -300%; }
+  /* 65-100%: пауза (блик далеко за пределами) */
+  100%       { background-position: -300% -300%; }
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
