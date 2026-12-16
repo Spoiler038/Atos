@@ -1321,9 +1321,13 @@ async function updatePushToggleState() {
   }
   toggle.disabled = true;
   try {
-    if (currentUser && deviceId) {
+    if (pushSubscribed !== null && currentUser) {
+      // Используем кеш
+      toggle.checked = pushSubscribed;
+    } else if (currentUser && deviceId) {
       const { data } = await gasCall({ action: 'get_push_sub', staffId: currentUser.staffId, device_id: deviceId });
-      toggle.checked = !!(data && data.subscribed);
+      pushSubscribed = !!(data && data.subscribed);
+      toggle.checked = pushSubscribed;
     } else {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
@@ -1392,6 +1396,7 @@ $('#pushToggle').addEventListener('change', async (e) => {
       });
       if (error) { e.target.checked = true; toast('Не удалось отключить', false); return; }
       if (person) person.push_enabled = false;
+      pushSubscribed = false;
       saveState();
       toast('Уведомления отключены', true);
     }
@@ -1680,11 +1685,10 @@ async function doLogin(staffId) {
 
   person.device_id = deviceId;
 
-  // 1. Токен в фоне → после получения запускаем save_all
+  // 1. Токен в фоне → после получения save_all
   gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
-      // save_all после токена
       gasCallPost({
         action: 'save_all',
         token: data.token,
@@ -1694,14 +1698,19 @@ async function doLogin(staffId) {
   }).catch(e => console.warn('token error:', e));
 
   saveState();
-  loginAs(staffId); // сразу переключаем экран
 
-  // Восстановление подписки тоже в фоне
+  // 2. Восстановление push-подписки в фоне
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
     if (Notification.permission === 'granted') {
       subscribeToPush().then(() => updatePushToggleState()).catch(e => console.warn(e));
     }
   }
+
+  // 3. Показываем анимацию ровно 1.2 секунды (пользователь видит ⏳ Вход...)
+  await new Promise(r => setTimeout(r, 1200));
+
+  // 4. Переключаем экран (модалка закроется в обработчике кнопки)
+  loginAs(staffId);
 }
   
 // Обработчик кнопки "Войти" на экране входа
@@ -1822,7 +1831,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
 
   setLoading(true);
   try {
-    doLogin(loginAttemptId);
+    await doLogin(loginAttemptId);
     $('#passwordModal').classList.remove('show');     // закрываем после успеха
     unlockScroll();
   } catch (e) {
