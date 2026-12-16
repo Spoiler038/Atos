@@ -525,21 +525,28 @@
   
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0) 35%,
+    rgba(255,255,255,0) 42%,
     rgba(255,255,255,0.4) 48%,
     rgba(255,255,255,0.9) 50%,
     rgba(255,255,255,0.4) 52%,
-    rgba(255,255,255,0) 65%
+    rgba(255,255,255,0) 58%
   );
-  background-size: 250% 250%;
+  background-size: 400% 400%;   /* ← больше, чтобы улетел точно за круг */
   transform: translateZ(1px);
-  mix-blend-mode: screen; 
+  mix-blend-mode: screen;
   
-  /* 12 секунд на цикл: 2 сек летит, 10 сек пауза */
-  animation: logoShine 12s ease-in-out infinite;
+  /* 10 секунд на цикл. Линейно, без резкого старта/финиша */
+  animation: logoShine 10s linear infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
+}
+
+@keyframes logoShine {
+  0%        { background-position: 300% 300%; }   /* далеко за пределами */
+  15%       { background-position: 300% 300%; }   /* пауза 1.5 сек */
+  45%       { background-position: -300% -300%; } /* плавный пролёт ~3 сек */
+  100%      { background-position: -300% -300%; } /* улетел, пауза 5.5 сек */
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
@@ -548,13 +555,6 @@
   25%      { transform: rotateY(-22deg); } /* Влево */
   50%      { transform: rotateY(0deg); }
   75%      { transform: rotateY(22deg); }  /* Вправо */
-}
-
-/* Анимация блика (летит по диагонали и улетает за край) */
-@keyframes logoShine {
-  0%, 15%   { background-position: 200% 200%; }  /* стоит за краем */
-  30%       { background-position: -200% -200%; } /* плавно пролетел за ~1.8с */
-  100%      { background-position: -200% -200%; } /* улетел, долго ждем */
 }
     
 /* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
