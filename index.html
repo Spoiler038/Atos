@@ -1355,6 +1355,77 @@ async function updatePushToggleState() {
   } catch (e) { console.warn('updatePushToggleState:', e); }
   finally { toggle.disabled = false; }
 }
+
+  // --- Показать версии GAS и SW в настройках ---
+async function updateVersionLabels() {
+  // 1. Версия GAS (APP_CLIENT_VERSION)
+  const gasLabel = $('#verGas');
+  if (gasLabel) {
+    try {
+      const { data, error } = await gasCall({ action: 'get_app_version' }, 5000);
+      if (!error && data) {
+        gasLabel.textContent = 'v' + data.version;
+      } else {
+        gasLabel.textContent = '—';
+      }
+    } catch (e) {
+      gasLabel.textContent = '?';
+    }
+  }
+
+  // 2. Версия SW (CACHE_VERSION из sw.js)
+  const swLabel = $('#verSw');
+  if (swLabel) {
+    try {
+      // Читаем sw.js как текст и ищем CACHE_VERSION
+      const res = await fetch('./sw.js', { cache: 'no-store' });
+      const text = await res.text();
+      const m = text.match(/CACHE_VERSION\s*=\s*['"]([^'"]+)['"]/);
+      swLabel.textContent = m ? m[1] : '—';
+    } catch (e) {
+      swLabel.textContent = '?';
+    }
+  }
+}
+
+  // Тап по версии → принудительная проверка обновления
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('#verGas, #verSw');
+  if (!t) return;
+
+  toast('Проверяю обновления...', true);
+
+  // 1. Проверяем GAS-версию
+  try {
+    const { data, error } = await gasCall({ action: 'get_app_version' }, 5000);
+    if (!error && data) {
+      const serverVersion = Number(data.version) || 1;
+      const localVersion = Number(localStorage.getItem('horse_crm_app_ver') || 1);
+      if (serverVersion > localVersion) {
+        // Есть новая версия — показываем модалку
+        localStorage.setItem('horse_crm_app_ver', serverVersion);
+        $('#appScreen').classList.add('app-blur');
+        $('#loginScreen').classList.add('app-blur');
+        $('#splashScreen').classList.add('app-blur');
+        $('#updateModal').classList.add('show');
+        lockScroll();
+        return;
+      }
+    }
+  } catch (e) {}
+
+  // 2. Проверяем SW-версию
+  if ('serviceWorker' in navigator) {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (let reg of regs) { await reg.update(); }
+    } catch (e) {}
+  }
+
+  // 3. Принудительно перечитываем версию SW из сети
+  await updateVersionLabels();
+  toast('Версии актуальны', true);
+});
   
       async function hashPassword(password) {
   if (!password) return '';
@@ -3220,6 +3291,7 @@ $('#tasksNextDate').addEventListener('click', () => {
   }
 
   testGasConnection();
+  updateVersionLabels();
 })();
 
 if ('serviceWorker' in navigator) {
