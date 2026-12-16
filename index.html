@@ -490,42 +490,45 @@
   margin-bottom: 12px;
 }
 
-/* Обертка для покачивания */
 .logo-swing {
   width: 100%;
   height: 100%;
-  /* 3D-пространство для корректного поворота */
-  transform-style: preserve-3d; 
+  transform-style: preserve-3d;
   perspective: 600px;
-  /* Ускорили до 6 секунд, чтобы не было слишком медленно */
-  animation: logoSwing 6s ease-in-out infinite; 
+  /* Медленное покачивание (9 секунд) */
+  animation: logoSwing 9s ease-in-out infinite;
 }
- 
-/* Картинка */
+
+/* Слой для имитации боковой грани (толщины монеты) */
+.logo-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  z-index: 0;
+  /* Темная тень, которая всегда видна сбоку */
+  box-shadow: -8px 0 10px rgba(0,0,0,0.8), 8px 0 10px rgba(0,0,0,0.8);
+  pointer-events: none;
+}
+
 .logo-img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: 50%; /* Делаем картинку круглой для тени */
-  /* Тень по бокам: имитирует "грань" монеты */
-  box-shadow: 0 0 0 2px rgba(0,0,0,0.3), 
-              -15px 0 20px rgba(0,0,0,0.5), 
-              15px 0 20px rgba(0,0,0,0.5);
-  /* Если картинка сама по себе без прозрачного фона, 
-     drop-shadow можно убрать, оставив только box-shadow */
-  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5)); 
-  backface-visibility: hidden; /* Скрываем обратную сторону */
+  border-radius: 50%;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+  backface-visibility: hidden;
 }
 
-/* Слой с бликом */
+/* Блик (стеклянная диагональ) */
 .logo-shine {
   position: absolute;
-  top: -5%; left: -5%; right: -5%; bottom: -5%; /* Чуть больше картинки, чтобы края не обрезались */
+  top: -5%; left: -5%; right: -5%; bottom: -5%;
   border-radius: 50%;
   pointer-events: none;
-  z-index: 10; /* Поверх картинки */
+  z-index: 10;
   
-  /* Диагональная полоса света */
   background: linear-gradient(
     120deg,
     rgba(255,255,255,0) 35%,
@@ -536,35 +539,29 @@
   );
   background-size: 250% 250%;
   
-  /* Включаем 3D для самого блика (чтобы не сплющивался при повороте логотипа) */
   transform: translateZ(1px);
-  
-  /* Смешивание: screen делает блик ярким, не перекрывая лошадь */
   mix-blend-mode: screen; 
   
-  /* Анимация блика (6 секунд) */
-  animation: logoShine 6s ease-in-out infinite;
+  /* Анимация: 10 секунд. 1.5 сек летит, остальное пауза */
+  animation: logoShine 10s ease-in-out infinite;
   
-  /* Обрезка по кругу */
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
-/* Анимация поворота (монета) */
+/* Анимация поворота (влево-вправо попеременно) */
 @keyframes logoSwing {
-  0%   { transform: rotateY(0deg); }
-  20%  { transform: rotateY(-25deg); }
-  50%  { transform: rotateY(0deg); }
-  70%  { transform: rotateY(25deg); }
-  100% { transform: rotateY(0deg); }
+  0%, 100% { transform: rotateY(0deg); }
+  25%      { transform: rotateY(-22deg); } /* Влево */
+  50%      { transform: rotateY(0deg); }
+  75%      { transform: rotateY(22deg); }  /* Вправо */
 }
 
-/* Анимация блика (плавный проход) */
+/* Анимация блика (летит по диагонали и улетает за край) */
 @keyframes logoShine {
-  0%   { background-position: 150% 150%; } /* Блик спрятан */
-  25%  { background-position: 150% 150%; } /* Пауза перед началом */
-  55%  { background-position: -50% -50%; } /* Плавный проход по диагонали */
-  100% { background-position: -50% -50%; } /* Ждем до конца цикла */
+  0%, 15% { background-position: 200% 200%; } /* Ждет в углу */
+  25%     { background-position: -100% -100%; } /* Плавно пролетел */
+  100%    { background-position: -100% -100%; } /* Улетел далеко, ждем */
 }
     
 /* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
@@ -681,6 +678,62 @@
 .nav-btn.icon-active .ico {
   animation: iconPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
+
+    /* ===== КАСТОМНЫЙ СЕЛЕКТ ===== */
+.custom-select {
+  position: relative;
+  user-select: none;
+  width: 100%;
+}
+
+.custom-select-trigger {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+  color: var(--text);
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+}
+
+.custom-select-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  z-index: 100;
+  max-height: 220px;
+  overflow-y: auto;
+  display: none;
+  animation: fadeInSplash 0.2s ease-out;
+}
+
+.custom-select-options.show {
+  display: block;
+}
+
+.custom-select-option {
+  padding: 12px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.custom-select-option:last-child { border-bottom: none; }
+.custom-select-option:hover {
+  background: var(--panel-2);
+}
+.custom-select-option.selected {
+  color: var(--accent-2);
+  font-weight: 600;
+}
   </style>
 </head>
 <body>
@@ -712,12 +765,12 @@
     <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
         <div style="text-align:center;margin-bottom:24px;">
   <div class="logo-effect-wrap">
-    <!-- Обертка для покачивания -->
-    <div class="logo-swing">
-      <img src="icons/android/icon-192x192.png" alt="Логотип клуба" class="logo-img">
-      <div class="logo-shine"></div>
-    </div>
+  <div class="logo-edge"></div>
+  <div class="logo-swing">
+    <img src="icons/android/icon-192x192.png" alt="Логотип клуба" class="logo-img">
+    <div class="logo-shine"></div>
   </div>
+</div>
   <h1 style="font-family: 'Lobster', cursive; font-size: 2rem; margin: 0 0 4px; color: #f4e3ad;">Конный клуб "Атос"</h1>
 </div>
     <div class="card">
@@ -897,14 +950,31 @@
         <label>Время</label>
         <input type="time" id="lessonTime" />
       </div>
-      <div class="field">
-        <label>Лошадь</label>
-        <select id="lessonHorse"></select>
-      </div>
-      <div class="field">
-        <label>Тренер</label>
-        <select id="lessonTrainer"></select>
-      </div>
+     <div class="field">
+  <label>Лошадь</label>
+  <!-- Скрытый select для хранения значения -->
+  <select id="lessonHorse" style="display:none;"></select>
+  <!-- Кастомный селект -->
+  <div class="custom-select" id="customHorseSelect">
+    <div class="custom-select-trigger">
+      <span id="customHorseText">Выберите лошадь</span>
+      <span style="color: var(--muted);">▼</span>
+    </div>
+    <div class="custom-select-options" id="customHorseOptions"></div>
+  </div>
+</div>
+
+<div class="field">
+  <label>Тренер</label>
+  <select id="lessonTrainer" style="display:none;"></select>
+  <div class="custom-select" id="customTrainerSelect">
+    <div class="custom-select-trigger">
+      <span id="customTrainerText">Выберите тренера</span>
+      <span style="color: var(--muted);">▼</span>
+    </div>
+    <div class="custom-select-options" id="customTrainerOptions"></div>
+  </div>
+</div>
       <div class="field">
         <label>Ученик</label>
         <input type="text" id="lessonStudent" placeholder="Имя ученика" />
@@ -1838,7 +1908,20 @@ function startApp() {
   $$('#bottomNav .nav-btn').forEach(b => {
     b.style.display = views.includes(b.dataset.view) ? '' : 'none';
   });
-  switchView(views[0]);
+  
+  // 1. Переключаем view (это покажет appScreen)
+  const firstView = views[0];
+  switchView(firstView);
+  
+  // 2. Теперь, когда экран видим, ставим каплю на активную кнопку
+  requestAnimationFrame(() => {
+    const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
+    if (activeBtn) {
+      // Явно включаем классы, чтобы капля появилась
+      activeBtn.classList.add('active', 'icon-active');
+      moveNavBubble(activeBtn);
+    }
+  });
 }
 
   function goToToday() {
@@ -1927,14 +2010,6 @@ function updateActiveNavBtn(newBtn) {
 }
 
 // Инициализация
-setTimeout(() => {
-  const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
-  if (activeBtn) {
-    moveNavBubble(activeBtn);
-    activeBtn.classList.add('icon-active');
-  }
-}, 100);
-
 // Обработка кликов
 $$('#bottomNav .nav-btn').forEach((b) => {
   b.addEventListener('click', () => {
@@ -2157,6 +2232,12 @@ function openLessonModal(lessonId) {
   $('#lessonStudent').value = l ? (l.student || '') : '';
   $('#lessonDuration').value = l ? l.duration : 60;
   $('#lessonDelete').style.display = l ? 'block' : 'none';
+  
+  // 👇 ВСТАВИТЬ СЮДА (после заполнения innerHTML у select'ов, но до показа модалки)
+  if (typeof updateHorseSelect === 'function') updateHorseSelect();
+  if (typeof updateTrainerSelect === 'function') updateTrainerSelect();
+  // 👆 КОНЕЦ ВСТАВКИ
+
   $('#lessonModal').classList.add('show');
   lockScroll();
 }
@@ -2166,6 +2247,65 @@ function closeLessonModal() {
   editingLessonId = null;
   unlockScroll();
 }
+
+  // Инициализация кастомных селектов
+function initCustomSelect(triggerId, optionsId, hiddenSelectId, textId) {
+  const trigger = document.getElementById(triggerId);
+  const optionsBox = document.getElementById(optionsId);
+  const hiddenSelect = document.getElementById(hiddenSelectId);
+  const textSpan = document.getElementById(textId);
+
+  // Заполняем кастомные опции на основе скрытого select
+  function updateOptions() {
+    optionsBox.innerHTML = '';
+    Array.from(hiddenSelect.options).forEach((opt, idx) => {
+      const div = document.createElement('div');
+      div.className = 'custom-select-option';
+      div.textContent = opt.textContent;
+      div.dataset.value = opt.value;
+      if (hiddenSelect.value === opt.value) div.classList.add('selected');
+      
+      div.onclick = () => {
+        hiddenSelect.value = opt.value;
+        textSpan.textContent = opt.textContent;
+        optionsBox.classList.remove('show');
+        // Обновляем классы selected
+        Array.from(optionsBox.children).forEach(c => c.classList.remove('selected'));
+        div.classList.add('selected');
+      };
+      optionsBox.appendChild(div);
+    });
+    
+    // Обновляем текст при открытии
+    const currentOpt = hiddenSelect.options[hiddenSelect.selectedIndex];
+    if (currentOpt) textSpan.textContent = currentOpt.textContent;
+  }
+
+  // Открытие/закрытие по клику
+  trigger.querySelector('.custom-select-trigger').onclick = (e) => {
+    e.stopPropagation();
+    // Закрываем другие селекты
+    document.querySelectorAll('.custom-select-options.show').forEach(box => {
+      if (box !== optionsBox) box.classList.remove('show');
+    });
+    updateOptions();
+    optionsBox.classList.toggle('show');
+  };
+
+  // Закрытие при клике вне
+  document.addEventListener('click', (e) => {
+    if (!trigger.contains(e.target)) {
+      optionsBox.classList.remove('show');
+    }
+  });
+  
+  // Возвращаем функцию обновления
+  return updateOptions;
+}
+
+// Создаём селекты
+const updateHorseSelect = initCustomSelect('customHorseSelect', 'customHorseOptions', 'lessonHorse', 'customHorseText');
+const updateTrainerSelect = initCustomSelect('customTrainerSelect', 'customTrainerOptions', 'lessonTrainer', 'customTrainerText');
 
 $('#lessonSave').addEventListener('click', async () => {
   const date = $('#lessonDate').value;
