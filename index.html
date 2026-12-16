@@ -1784,7 +1784,7 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
-  // 1. Токен в фоне
+  // 1. Токен в фоне (не блокируем вход)
   gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
@@ -1798,20 +1798,20 @@ async function doLogin(staffId) {
 
   saveState();
 
-  // 2. Восстановление push-подписки + загрузка состояния тоггла — ЗАПУСКАЕМ СРАЗУ,
-  //    чтобы к моменту открытия «Настроек» pushSubscribed был уже загружен
-  if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-    if (Notification.permission === 'granted') {
-      subscribeToPush().then(() => updatePushToggleState()).catch(e => console.warn(e));
-    } else {
-      updatePushToggleState().catch(e => console.warn(e));
+  // 2. Восстановление push-подписки + загрузка состояния тоггла — ДОЖИДАЕМСЯ ЯВНО
+  try {
+    if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
+      if (Notification.permission === 'granted') {
+        await subscribeToPush();
+      }
     }
-  } else {
-    updatePushToggleState().catch(e => console.warn(e));
+    await updatePushToggleState();
+  } catch (e) {
+    console.warn('push init on login:', e);
   }
 
-  // 3. Ждём 3 сек (анимация ⏳) — за это время updatePushToggleState успеет
-  await new Promise(r => setTimeout(r, 3000));
+  // 3. Небольшая пауза для анимации ⏳ (уменьшено с 3000 до 1200 — раз уже дождались)
+  await new Promise(r => setTimeout(r, 1200));
 
   // 4. Переключаем экран
   loginAs(staffId);
