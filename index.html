@@ -567,7 +567,7 @@
   100% { background-position: -50% -50%; } /* Ждем до конца цикла */
 }
     
-/* ===== НИЖНЯЯ НАВИГАЦИЯ (ПЕРЕТЕКАЮЩАЯ КАПЛЯ) ===== */
+/* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0;
   height: calc(var(--nav-h) + var(--safe-bottom));
@@ -581,7 +581,6 @@
   overflow: hidden;
 }
 
-/* Контейнер кнопки */
 .nav-btn {
   flex: 1;
   display: flex;
@@ -596,61 +595,91 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Наполнение кнопки */
 .nav-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px; /* Чуть больше расстояние между иконкой и текстом */
-  padding: 8px 0 6px 0; /* Увеличили отступ сверху (8px), чтобы дать место над иконкой */
+  gap: 4px;
+  padding: 8px 0 6px 0;
   width: 100%;
   height: 100%;
 }
 
-.nav-btn .ico { font-size: 20px; line-height: 1; transition: transform 0.3s ease; }
-.nav-btn .nav-label { font-size: 10px; color: var(--muted); transition: color 0.3s ease; }
+/* Текст стал светлее и контрастнее */
+.nav-btn .ico { 
+  font-size: 20px; 
+  line-height: 1; 
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); 
+}
+.nav-btn .nav-label { 
+  font-size: 10px; 
+  color: #d1c2a8; /* Светлее, чем --muted */
+  transition: color 0.3s ease; 
+  font-weight: 500;
+}
 
-/* Активная кнопка (меняет только цвета) */
-.nav-btn.active .ico { transform: scale(1.1) translateY(-1px); }
-.nav-btn.active .nav-label { color: var(--accent-2); font-weight: 600; }
+/* Активная кнопка: иконка теперь будет "пружинить" (анимация в JS) */
+.nav-btn.active .nav-label { 
+  color: #fbbf24; /* Яркий золотистый/оранжевый */
+  font-weight: 600; 
+}
+.nav-btn.active .ico {
+  color: #fbbf24;
+}
 
 /* =========================================
-   ЛЕТАЮЩАЯ КАПЛЯ
+   ЛЕТАЮЩАЯ КАПЛЯ (ЭФФЕКТ СТЕКЛА)
    ========================================= */
 .nav-bubble {
   position: absolute;
-  top: 6px; /* Отступ от верхнего края панели */
+  top: 6px;
   bottom: 6px;
   left: 0;
   width: 0;
-  background: rgba(217, 119, 6, 0.15); /* Цвет заливки */
-  border: 1px solid rgba(217, 119, 6, 0.5); /* Границы */
-  border-radius: 16px;
+  
+  /* Эффект матового стекла */
+  background: rgba(255, 255, 255, 0.08); 
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0,0,0,0.2);
+  
+  /* Уменьшили базовое скругление для более "жидкого" вида */
+  border-radius: 14px;
   z-index: 1;
   pointer-events: none;
   
-  /* Плавное движение по умолчанию (когда просто переключаем вкладки без клика) */
-  transition: left 0.35s cubic-bezier(0.34, 1.2, 0.64, 1), 
-              width 0.35s cubic-bezier(0.34, 1.2, 0.64, 1),
-              border-radius 0.35s ease;
+  /* Сделали анимацию медленнее и более тягучей (0.6s) */
+  transition: left 0.6s cubic-bezier(0.25, 1, 0.3, 1), 
+              width 0.6s cubic-bezier(0.25, 1, 0.3, 1),
+              border-radius 0.6s cubic-bezier(0.25, 1, 0.3, 1);
 }
 
-/* Классы для растягивания капли в сторону движения */
+/* Усиленное растяжение */
 .nav-bubble.stretching-right {
-  /* Если тянем вправо, правый край вытягивается (радиус правого верхнего/нижнего угла становится больше) */
-  border-top-right-radius: 30px;
-  border-bottom-right-radius: 30px;
+  border-top-right-radius: 40px; /* Еще больше вытягиваем */
+  border-bottom-right-radius: 40px;
   border-top-left-radius: 8px;
   border-bottom-left-radius: 8px;
+  /* Немного сплющиваем по вертикали при растяжении для эффекта жидкости */
+  transform: scaleY(0.9); 
 }
 
 .nav-bubble.stretching-left {
-  /* Если тянем влево, левый край вытягивается */
-  border-top-left-radius: 30px;
-  border-bottom-left-radius: 30px;
+  border-top-left-radius: 40px;
+  border-bottom-left-radius: 40px;
   border-top-right-radius: 8px;
   border-bottom-right-radius: 8px;
+  transform: scaleY(0.9);
+}
+
+/* Класс для анимации "оживления" иконки */
+@keyframes iconPop {
+  0% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.25) translateY(-2px); } /* Увеличивается сильнее */
+  100% { transform: scale(1.15) translateY(-1px); }
+}
+.nav-btn.icon-active .ico {
+  animation: iconPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
   </style>
 </head>
@@ -1842,7 +1871,7 @@ function switchView(view) {
   }
 }
 
-// Функция для позиционирования капли под конкретной кнопкой
+// Функция для позиционирования капли
 function moveNavBubble(btn, animateStretch = false, direction = null) {
   const bubble = document.getElementById('navBubble');
   if (!bubble || !btn) return;
@@ -1851,47 +1880,59 @@ function moveNavBubble(btn, animateStretch = false, direction = null) {
   const navRect = nav.getBoundingClientRect();
   const btnRect = btn.getBoundingClientRect();
 
-  // Вычисляем позицию относительно левого края навигации
   const leftPos = btnRect.left - navRect.left;
   const width = btnRect.width;
-
-  // Отступы внутри кнопки (чтобы капля была чуть уже самой кнопки)
   const padding = 4; 
   
   if (animateStretch && direction) {
-    // 1. Сначала моментально ставим каплю на место старой кнопки
-    // (в реальности мы вызываем это из старой кнопки, поэтому left/width уже там)
-    
-    // 2. Включаем эффект растяжения (капля вытягивается в сторону новой кнопки)
+    // 1. Включаем эффект вытягивания
     bubble.classList.add(`stretching-${direction}`);
     
-    // 3. Ждем долю секунды, чтобы браузер отрисовал скругление
+    // 2. Отправляем каплю в путь
     requestAnimationFrame(() => {
-      // 4. Двигаем каплю на новую позицию. 
-      // За счет transition она будет плавно перетекать.
       bubble.style.left = (leftPos + padding) + 'px';
       bubble.style.width = (width - padding * 2) + 'px';
     });
 
-    // 5. Убираем растяжение через 350мс, когда капля уже приехала
+    // 3. Убираем растяжение, когда капля почти приехала (через 400мс из 600мс)
     setTimeout(() => {
       bubble.classList.remove(`stretching-${direction}`);
-    }, 350);
+    }, 400);
 
   } else {
-    // Обычное позиционирование без анимации (например, при первой загрузке)
+    // Мгновенная установка (для старта)
     bubble.style.transition = 'none';
     bubble.style.left = (leftPos + padding) + 'px';
     bubble.style.width = (width - padding * 2) + 'px';
-    // Возвращаем transition обратно
     setTimeout(() => bubble.style.transition = '', 50);
   }
 }
 
-// Инициализация при загрузке
+// Функция для управления кнопками
+function updateActiveNavBtn(newBtn) {
+  // Убираем активные классы со всех кнопок
+  $$('#bottomNav .nav-btn').forEach(btn => {
+    btn.classList.remove('active', 'icon-active');
+  });
+
+  if (newBtn) {
+    newBtn.classList.add('active');
+    
+    // Добавляем класс для анимации иконки С ЗАДЕРЖКОЙ, 
+    // чтобы иконка "ожила" только когда капля доедет
+    setTimeout(() => {
+      newBtn.classList.add('icon-active');
+    }, 350); // Задержка 350мс (пока капля летит)
+  }
+}
+
+// Инициализация
 setTimeout(() => {
   const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
-  if (activeBtn) moveNavBubble(activeBtn);
+  if (activeBtn) {
+    moveNavBubble(activeBtn);
+    activeBtn.classList.add('icon-active');
+  }
 }, 100);
 
 // Обработка кликов
@@ -1904,22 +1945,23 @@ $$('#bottomNav .nav-btn').forEach((b) => {
       goToToday();
       return;
     }
-    if (wasActive) return; // Если уже активна — ничего не делаем
+    if (wasActive) return;
 
-    // Находим индексы для определения направления
     const allBtns = Array.from(document.querySelectorAll('#bottomNav .nav-btn'));
     const oldBtn = document.querySelector('#bottomNav .nav-btn.active');
     
     const oldIndex = allBtns.indexOf(oldBtn);
     const newIndex = allBtns.indexOf(b);
 
-    // Определяем направление
     let direction = null;
     if (newIndex > oldIndex) direction = 'right';
     if (newIndex < oldIndex) direction = 'left';
 
-    // Сначала переносим каплю от старой кнопки к новой с эффектом растяжения
+    // Запускаем каплю
     moveNavBubble(b, true, direction);
+
+    // Обновляем кнопки (с задержкой для иконки)
+    updateActiveNavBtn(b);
 
     // Переключаем экран
     switchView(view);
