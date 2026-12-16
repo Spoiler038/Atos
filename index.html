@@ -531,22 +531,24 @@
     rgba(255,255,255,0.4) 52%,
     rgba(255,255,255,0) 58%
   );
-  background-size: 400% 400%;   /* ← больше, чтобы улетел точно за круг */
+  /* Фиксированный размер фона в пикселях — предсказуемо */
+  background-size: 300px 300px;
+  /* Стартовое положение — далеко за правым нижним углом */
+  background-position: 250px 250px;
   transform: translateZ(1px);
   mix-blend-mode: screen;
   
-  /* 10 секунд на цикл. Линейно, без резкого старта/финиша */
-  animation: logoShine 10s linear infinite;
+  /* Цикл 14 секунд: 3 сек пауза → 3 сек пролёт → 8 сек пауза */
+  animation: logoShine 14s linear infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  0%        { background-position: 300% 300%; }   /* далеко за пределами */
-  15%       { background-position: 300% 300%; }   /* пауза 1.5 сек */
-  45%       { background-position: -300% -300%; } /* плавный пролёт ~3 сек */
-  100%      { background-position: -300% -300%; } /* улетел, пауза 5.5 сек */
+  0%, 20%   { background-position: 250px 250px; }     /* пауза 2.8 сек */
+  45%       { background-position: -250px -250px; }   /* пролёт 3.5 сек */
+  100%      { background-position: -250px -250px; }   /* пауза 7.7 сек */
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
@@ -1240,23 +1242,39 @@ async function checkAppVersion() {
     const localVersion = Number(localStorage.getItem('horse_crm_app_ver') || 1);
 
     if (serverVersion > localVersion) {
-  console.log(`🔄 Обновление приложения: ${localVersion} → ${serverVersion}`);
-  localStorage.setItem('horse_crm_app_ver', serverVersion);
-  localStorage.removeItem(KEY);
-  localStorage.removeItem(KEY_META);
-  
-  // Размываем перед перезагрузкой
-  const app = document.getElementById('appScreen');
-  if (app) app.classList.add('app-blur');
-  const login = document.getElementById('loginScreen');
-  if (login) login.classList.add('app-blur');
-
-  if ('serviceWorker' in navigator) {
-    const regs = await navigator.serviceWorker.getRegistrations();
-    for (let reg of regs) { await reg.update(); }
-  }
-  window.location.reload();
-} else {
+      console.log(`🔄 Доступно обновление: ${localVersion} → ${serverVersion}`);
+      // НЕ перезагружаем сразу — показываем модалку
+      localStorage.setItem('horse_crm_app_ver', serverVersion);
+      
+      // Размываем фон и показываем модалку (если ещё не показана)
+      if (!$('#updateModal').classList.contains('show')) {
+        $('#appScreen').classList.add('app-blur');
+        $('#loginScreen').classList.add('app-blur');
+        $('#splashScreen').classList.add('app-blur');
+        $('#updateModal').classList.add('show');
+        lockScroll();
+        
+        // Кнопка «Обновить» — чистит кеш и перезагружает
+        $('#updateConfirmBtn').onclick = async () => {
+          localStorage.removeItem(KEY);
+          localStorage.removeItem(KEY_META);
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            for (let reg of regs) { await reg.update(); }
+          }
+          window.location.reload();
+        };
+        
+        // Кнопка «Позже» — просто закрывает модалку (обновление при следующем открытии)
+        $('#updateCancelBtn').onclick = () => {
+          $('#updateModal').classList.remove('show');
+          $('#appScreen').classList.remove('app-blur');
+          $('#loginScreen').classList.remove('app-blur');
+          $('#splashScreen').classList.remove('app-blur');
+          unlockScroll();
+        };
+      }
+    } else {
       localStorage.setItem('horse_crm_app_ver', serverVersion);
     }
   } catch (e) {
@@ -1716,7 +1734,7 @@ async function doLogin(staffId) {
   }
 
   // 3. Показываем анимацию ровно 1.2 секунды (пользователь видит ⏳ Вход...)
-  await new Promise(r => setTimeout(r, 1200));
+  await new Promise(r => setTimeout(r, 3600));
 
   // 4. Переключаем экран (модалка закроется в обработчике кнопки)
   loginAs(staffId);
