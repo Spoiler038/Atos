@@ -108,11 +108,11 @@
     
 .topbar .logout:active { opacity: 0.7; }
 
-      .content {
+    .content {
       flex: 1;
-      overflow-y: scroll; /* Всегда показываем скролл */
-      scrollbar-gutter: stable; /* Бронируем место под него */
-      padding: 0 12px 12px;
+      overflow-y: scroll;
+      scrollbar-gutter: stable;
+      padding: 0 8px 12px; /* было 12px */
       -webkit-overflow-scrolling: touch;
     }
     .view { display: none; }
@@ -122,7 +122,7 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 12px; /* было 14 */
       margin-bottom: 12px;
     }
     .card h2 {
@@ -186,22 +186,22 @@
       color: #fff8ec; border-color: #d97706;
     }
 
-        .month-grid {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
-      background: #120d09;                 /* подложка под сеткой — тёмная «земля» */
-      padding: 6px; border-radius: 12px;
+    .month-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; /* было 4 */
+      background: #120d09;
+      padding: 3px; border-radius: 12px; /* было 6 */
     }
     .month-grid .dow {
       font-size: 10px; color: #e7d7ba; text-align: center; padding: 4px 0;
       text-transform: uppercase; letter-spacing: .04em;
     }
     .month-cell {
-      min-height: 56px;
-      background: #2f2419;                 /* светлее panel — ячейка отделяется от подложки */
+      min-height: 48px; /* было 56 */
+      background: #2f2419;
       border: 1px solid #5a4229;
-      border-radius: 8px;
-      padding: 4px;
-      font-size: 11px;
+      border-radius: 6px; /* было 8 */
+      padding: 3px; /* было 4 */
+      font-size: 10px; /* было 11 */
       position: relative;
       overflow: hidden;
       color: #f5ecd9;
@@ -920,9 +920,6 @@
         
       </div> <!-- Закрывается viewAdmin -->
 
-     
-  
-
      <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
       <div class="view" id="viewSettings">
         <div class="card">
@@ -936,6 +933,9 @@
             </label>
           </div>
           <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
+                    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
+            GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
+          </div>
         </div>
       </div>
   </div>
@@ -1704,9 +1704,9 @@ async function doLogin(staffId) {
   if (!person) return;
 
   person.device_id = deviceId;
-  pushSubscribed = null; // сброс кеша при новом входе (пользователь мог смениться)
+  pushSubscribed = null;
 
-  // 1. Токен в фоне → после получения save_all
+  // 1. Токен в фоне
   gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
@@ -1720,23 +1720,22 @@ async function doLogin(staffId) {
 
   saveState();
 
-  // 2. Восстановление push-подписки + загрузка состояния тоггла в фоне
+  // 2. Восстановление push-подписки + загрузка состояния тоггла — ЗАПУСКАЕМ СРАЗУ,
+  //    чтобы к моменту открытия «Настроек» pushSubscribed был уже загружен
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
     if (Notification.permission === 'granted') {
       subscribeToPush().then(() => updatePushToggleState()).catch(e => console.warn(e));
     } else {
-      // даже если permission не granted — проверим, есть ли подписка на сервере
       updatePushToggleState().catch(e => console.warn(e));
     }
   } else {
-    // даже если push_enabled=false — всё равно покажем корректное состояние тоггла
     updatePushToggleState().catch(e => console.warn(e));
   }
 
-  // 3. Показываем анимацию ровно 1.2 секунды (пользователь видит ⏳ Вход...)
-  await new Promise(r => setTimeout(r, 3600));
+  // 3. Ждём 4 сек (анимация ⏳) — за это время updatePushToggleState успеет
+  await new Promise(r => setTimeout(r, 4000));
 
-  // 4. Переключаем экран (модалка закроется в обработчике кнопки)
+  // 4. Переключаем экран
   loginAs(staffId);
 }
   
@@ -1961,6 +1960,45 @@ function startApp() {
   toast('Календарь на сегодня', true);
 }
 
+// Обновление информации о версиях в «Настройках»
+async function updateVersionInfo() {
+  const verGasEl = $('#verGas');
+  const verSwEl = $('#verSw');
+  const verAppEl = $('#verApp');
+  if (!verGasEl) return;
+
+  // GAS-версия (APP_CLIENT_VERSION)
+  try {
+    const { data } = await gasCall({ action: 'get_app_version' }, 5000);
+    if (data && data.version) verGasEl.textContent = String(data.version);
+    else verGasEl.textContent = '?';
+  } catch (e) { verGasEl.textContent = '?'; }
+
+  // Версия приложения из localStorage
+  verAppEl.textContent = localStorage.getItem('horse_crm_app_ver') || '1';
+
+  // Версия SW (CACHE_VERSION) — читаем из активного SW через postMessage
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    try {
+      const swVersion = await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve('?'), 1500);
+        const handler = (event) => {
+          if (event.data && event.data.type === 'SW_VERSION') {
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('message', handler);
+            resolve(event.data.version || '?');
+          }
+        };
+        navigator.serviceWorker.addEventListener('message', handler);
+        navigator.serviceWorker.controller.postMessage({ action: 'GET_VERSION' });
+      });
+      verSwEl.textContent = swVersion;
+    } catch (e) { verSwEl.textContent = '?'; }
+  } else {
+    verSwEl.textContent = '?';
+  }
+}
+  
 function switchView(view) {
   const views = allowedViews(currentUser.role);
   if (!views.includes(view)) view = views[0];
@@ -1979,8 +2017,9 @@ function switchView(view) {
   if (view === 'tasks') renderTasks();
   if (view === 'horses') renderHorsesView();
   if (view === 'admin') renderAdmin();
-    if (view === 'settings') {
+     if (view === 'settings') {
     updatePushToggleState();
+    updateVersionInfo();
   }
 }
 
