@@ -118,22 +118,6 @@
     .view { display: none; }
     .view.active { display: block; }
 
-    .bottom-nav {
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      height: calc(var(--nav-h) + var(--safe-bottom));
-      padding-bottom: var(--safe-bottom);
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      display: flex;
-      z-index: 100;
-      max-width: 480px;
-      margin: 0 auto;
-    }
-    
-    .nav-btn.active { color: var(--accent-2); }
-    .nav-btn.active .ico { transform: scale(1.1); }
-
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -532,7 +516,6 @@
   backface-visibility: hidden;
 }
 
-/* Блик (стеклянная диагональ) */
 .logo-shine {
   position: absolute;
   top: -5%; left: -5%; right: -5%; bottom: -5%;
@@ -549,12 +532,11 @@
     rgba(255,255,255,0) 65%
   );
   background-size: 250% 250%;
-  
   transform: translateZ(1px);
   mix-blend-mode: screen; 
   
-  /* Анимация: 10 секунд. 1.5 сек летит, остальное пауза */
-  animation: logoShine 10s ease-in-out infinite;
+  /* 12 секунд на цикл: 2 сек летит, 10 сек пауза */
+  animation: logoShine 12s ease-in-out infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
@@ -570,9 +552,9 @@
 
 /* Анимация блика (летит по диагонали и улетает за край) */
 @keyframes logoShine {
-  0%, 15% { background-position: 200% 200%; } /* Ждет в углу */
-  25%     { background-position: -100% -100%; } /* Плавно пролетел */
-  100%    { background-position: -100% -100%; } /* Улетел далеко, ждем */
+  0%, 15%   { background-position: 200% 200%; }  /* стоит за краем */
+  30%       { background-position: -200% -200%; } /* плавно пролетел за ~1.8с */
+  100%      { background-position: -200% -200%; } /* улетел, долго ждем */
 }
     
 /* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
@@ -1696,34 +1678,29 @@ async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
 
-  // 1. Запрашиваем токен (это быстро, ~1 сек)
-  const { data: tokenData, error } = await gasCall({ action: 'generate_token', staffId });
-  if (!error && tokenData && tokenData.token) {
-    localStorage.setItem('horse_crm_jwt', tokenData.token);
-  }
-
   person.device_id = deviceId;
-  
-  // 2. Отправляем save_all В ФОНЕ (без await). 
-  // Интерфейс откроется, не дожидаясь ответа сервера.
-  gasCallPost({
-    action: 'save_all',
-    state: { staff: state.staff, horses: state.horses, manipulations: state.manipulations, lessons: state.lessons, tasks: state.tasks }
-  }).catch(e => console.warn('save_all on login:', e));
 
-  saveState(); // сохраняем в локальный кеш
-  
-  // 3. Переключаем экран на приложение
-  loginAs(staffId);
+  // 1. Токен в фоне → после получения запускаем save_all
+  gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
+    if (!error && data && data.token) {
+      localStorage.setItem('horse_crm_jwt', data.token);
+      // save_all после токена
+      gasCallPost({
+        action: 'save_all',
+        token: data.token,
+        state: { staff: state.staff, horses: state.horses, manipulations: state.manipulations, lessons: state.lessons, tasks: state.tasks }
+      }).catch(e => console.warn('save_all on login:', e));
+    }
+  }).catch(e => console.warn('token error:', e));
 
-  // 4. Тихо восстанавливаем подписку (в фоне)
+  saveState();
+  loginAs(staffId); // сразу переключаем экран
+
+  // Восстановление подписки тоже в фоне
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-    try {
-      if (Notification.permission === 'granted') {
-        await subscribeToPush();
-        await updatePushToggleState();
-      }
-    } catch (e) { console.warn('push restore:', e); }
+    if (Notification.permission === 'granted') {
+      subscribeToPush().then(() => updatePushToggleState()).catch(e => console.warn(e));
+    }
   }
 }
   
@@ -1845,7 +1822,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
 
   setLoading(true);
   try {
-    await doLogin(loginAttemptId);
+    doLogin(loginAttemptId);
     $('#passwordModal').classList.remove('show');     // закрываем после успеха
     unlockScroll();
   } catch (e) {
@@ -2027,21 +2004,40 @@ function updateActiveNavBtn(newBtn) {
 }
 
 // Инициализация
-// Обработка кликов
+
+  
+// Функция для перехода к задачам на сегодня (аналог goToToday)
+function goToTasksToday() {
+  tasksDate = new Date();
+  renderTasks();
+  toast('Задачи на сегодня', true);
+}
+
+// Обработка кликов по нижнему меню
 $$('#bottomNav .nav-btn').forEach((b) => {
   b.addEventListener('click', () => {
     const view = b.dataset.view;
     const wasActive = b.classList.contains('active');
     
+    // Если уже в Расписании и нажали снова — на сегодня
     if (view === 'schedule' && wasActive) {
       goToToday();
       return;
     }
-    if (wasActive) return;
+    
+    // Если уже в Задачах и нажали снова — на сегодня (если дата не сегодня)
+    if (view === 'tasks' && wasActive) {
+      const isToday = sameDay(tasksDate, new Date());
+      if (!isToday) {
+        goToTasksToday();
+      }
+      return;
+    }
+    
+    if (wasActive) return; // повторный клик по другой активной вкладке — ничего
 
     const allBtns = Array.from(document.querySelectorAll('#bottomNav .nav-btn'));
     const oldBtn = document.querySelector('#bottomNav .nav-btn.active');
-    
     const oldIndex = allBtns.indexOf(oldBtn);
     const newIndex = allBtns.indexOf(b);
 
@@ -2049,13 +2045,8 @@ $$('#bottomNav .nav-btn').forEach((b) => {
     if (newIndex > oldIndex) direction = 'right';
     if (newIndex < oldIndex) direction = 'left';
 
-    // Запускаем каплю
     moveNavBubble(b, true, direction);
-
-    // Обновляем кнопки (с задержкой для иконки)
     updateActiveNavBtn(b);
-
-    // Переключаем экран
     switchView(view);
   });
 });
@@ -2373,15 +2364,21 @@ $('#lessonSave').addEventListener('click', async () => {
       });
     });
     saveState();
-    if (trainerId && trainerId !== currentUser.staffId) {
-      const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
-      gasCall({
-        action: 'send_push_to_staff',
-        staffId: trainerId,
-        title: '📅 Новая тренировка',
-        body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
-      });
-    }
+if (trainerId && trainerId !== currentUser.staffId) {
+  const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+  gasCall({
+    action: 'send_push_to_staff',
+    staffId: trainerId,
+    title: '📅 Новая тренировка',
+    body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+  });
+}
+// Уведомляем других владельцев
+gasCall({
+  action: 'notify_lesson_created',
+  lessonId: newId,
+  body: `${dateStr} в ${time} — ${horseName(horseId)}`
+});
   }
 
   closeLessonModal();
@@ -3131,27 +3128,6 @@ $('#tasksNextDate').addEventListener('click', () => {
   renderTasks();
 });
 
-// При переключении вкладки "Задачи" сбрасываем на сегодня
-$$('#bottomNav .nav-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    const wasActive = b.classList.contains('active');
-    const view = b.dataset.view;
-    
-    // Если мы уже в Задачах и нажали на них снова — сбрасываем дату
-    if (view === 'tasks' && wasActive) {
-      tasksDate = new Date();
-      renderTasks();
-      toast('Задачи на сегодня', true);
-    }
-    // Если переходим в Задачи из другого раздела — сбрасываем на сегодня
-    else if (view === 'tasks' && !wasActive) {
-      tasksDate = new Date();
-      switchView(view);
-    } else {
-      switchView(view);
-    }
-  });
-});
 // Запускаем проверку при старте
 // Ждем загрузки DOM
 (async () => {
