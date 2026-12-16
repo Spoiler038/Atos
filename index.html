@@ -1804,8 +1804,8 @@ async function doLogin(staffId) {
     updatePushToggleState().catch(e => console.warn(e));
   }
 
-  // 3. Ждём 4 сек (анимация ⏳) — за это время updatePushToggleState успеет
-  await new Promise(r => setTimeout(r, 4000));
+  // 3. Ждём 3 сек (анимация ⏳) — за это время updatePushToggleState успеет
+  await new Promise(r => setTimeout(r, 3000));
 
   // 4. Переключаем экран
   loginAs(staffId);
