@@ -1142,6 +1142,7 @@ let openHorses = new Set(); // ID открытых лошадей
 let openLessons = new Set(); // ID открытых тренировок
 let openWeekDay = null;
 let editingLessonId = null;
+let pushSubscribed = null; // кеш состояния push-подписки
 
 /* ============================================================
    GAS + локальный кеш + проверка версии
@@ -1379,10 +1380,11 @@ $('#pushToggle').addEventListener('change', async (e) => {
   const person = currentUser ? state.staff.find(s => s.id === currentUser.staffId) : null;
 
   try {
-    if (wantOn) {
+        if (wantOn) {
       const ok = await subscribeToPush();
       if (!ok) { e.target.checked = false; toast('Не удалось включить уведомления', false); return; }
       if (person) person.push_enabled = true;
+      pushSubscribed = true; // ← обновить кеш
       saveState();
       toast('Уведомления включены', true);
     } else {
@@ -1684,6 +1686,7 @@ async function doLogin(staffId) {
   if (!person) return;
 
   person.device_id = deviceId;
+  pushSubscribed = null; // сброс кеша при новом входе (пользователь мог смениться)
 
   // 1. Токен в фоне → после получения save_all
   gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
@@ -1699,11 +1702,17 @@ async function doLogin(staffId) {
 
   saveState();
 
-  // 2. Восстановление push-подписки в фоне
+  // 2. Восстановление push-подписки + загрузка состояния тоггла в фоне
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
     if (Notification.permission === 'granted') {
       subscribeToPush().then(() => updatePushToggleState()).catch(e => console.warn(e));
+    } else {
+      // даже если permission не granted — проверим, есть ли подписка на сервере
+      updatePushToggleState().catch(e => console.warn(e));
     }
+  } else {
+    // даже если push_enabled=false — всё равно покажем корректное состояние тоггла
+    updatePushToggleState().catch(e => console.warn(e));
   }
 
   // 3. Показываем анимацию ровно 1.2 секунды (пользователь видит ⏳ Вход...)
