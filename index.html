@@ -531,25 +531,24 @@
     rgba(255,255,255,0.4) 52%,
     rgba(255,255,255,0) 58%
   );
-  /* Большой размер фона — блик точно улетает далеко за пределы */
   background-size: 400% 400%;
   transform: translateZ(1px);
   mix-blend-mode: screen;
   
-  /* 16 секунд на цикл */
-  animation: logoShine 32s linear infinite;
+  /* 25 секунд на цикл, плавный разгон/торможение */
+  animation: logoShine 25s ease-in-out infinite;
   
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* 0-30%: пауза (блик за пределами) */
-  0%, 30%    { background-position: 400% 400%; }
-  /* 30-65%: плавный пролёт (5.6 сек из 16) */
-  65%        { background-position: -300% -300%; }
-  /* 65-100%: пауза (блик далеко за пределами) */
-  100%       { background-position: -300% -300%; }
+  /* 0-25%: пауза (6.25 сек) */
+  0%, 25%   { background-position: 300% 300%; }
+  /* 25-75%: пролёт (12.5 сек, плавно) */
+  75%       { background-position: -300% -300%; }
+  /* 75-100%: пауза (6.25 сек) */
+  100%      { background-position: -300% -300%; }
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
@@ -2039,17 +2038,14 @@ async function updateVersionInfo() {
   const verAppEl = $('#verApp');
   if (!verGasEl) return;
 
-  // 1. Версия GAS (APP_CLIENT_VERSION)
   try {
     const { data } = await gasCall({ action: 'get_app_version' }, 5000);
     if (data && data.version) verGasEl.textContent = 'v' + data.version;
     else verGasEl.textContent = '?';
   } catch (e) { verGasEl.textContent = '?'; }
 
-  // 2. Версия приложения из localStorage
   verAppEl.textContent = localStorage.getItem('horse_crm_app_ver') || '1';
 
-  // 3. Версия SW (CACHE_VERSION) — читаем sw.js из сети
   try {
     const res = await fetch('./sw.js', { cache: 'no-store' });
     const text = await res.text();
