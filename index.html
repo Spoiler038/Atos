@@ -1868,14 +1868,14 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
-  // 1. Сначала входим сразу — интерфейс появляется мгновенно
-  loginAs(staffId);
+  // 1. Сразу показываем интерфейс — БЕЗ updatePushToggleState (токена ещё нет)
+  enterApp(staffId);
 
-  // 2. Локальный кеш + дебаунс-отправка в фоне
+  // 2. Локальный кеш + дебаунс
   saveState();
 
-  // 3. Токен и save_all — в фоне
-  gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
+  // 3. Токен → save_all → подписка → updatePushToggleState
+  gasCall({ action: 'generate_token', staffId }).then(async ({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
 
@@ -1891,22 +1891,18 @@ async function doLogin(staffId) {
         }
       }).catch(e => console.warn('save_all on login:', e));
 
-      // 4. Подписка — только ПОСЛЕ того как токен уже в localStorage
       if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
         if (Notification.permission === 'granted') {
-          subscribeToPush()
-            .then(() => updatePushToggleState())
-            .catch(e => console.warn('push init on login:', e));
-        } else {
-          updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+          try {
+            await subscribeToPush();
+          } catch (e) { console.warn('subscribeToPush:', e); }
         }
-      } else {
-        updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
       }
     } else {
-      // Даже если токен не получили — обновим тоггл
-      updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+      console.warn('generate_token:', error);
     }
+    // В любом случае — обновляем тоггл (уже с токеном, если он есть)
+    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
   }).catch(e => {
     console.warn('token error:', e);
     updatePushToggleState().catch(err => console.warn('updatePushToggleState:', err));
@@ -2101,6 +2097,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
   currentUser = null;
+  pushSubscribed = null;
   $('#appScreen').style.display = 'none';
   $('#loginScreen').style.display = 'flex';
   renderLogin();
@@ -2183,9 +2180,9 @@ function switchView(view) {
   if (view === 'horses') renderHorsesView();
   if (view === 'admin') renderAdmin();
      if (view === 'settings') {
-    updatePushToggleState();
-    updateVersionInfo();
-  }
+  updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+  updateVersionInfo();
+}
 }
 
 // Функция для позиционирования капли
@@ -3216,33 +3213,16 @@ async function testGasConnection() {
     return;
   }
 
-  updateSplashProgress(40, 'Загрузка данных...');
-  const { data: loadRes, error: loadError } = await gasCall({ action: 'load_all' });
+  // loadState() уже загрузил state (из кеша или GAS) и запустил syncFromCloudInBackground.
+  // Здесь только доводим сплеш до 100% и показываем вход — без повторного load_all.
+  updateSplashProgress(75, 'Обработка данных...');
+  updateSplashProgress(100, 'Готово!');
 
-  if (loadError) {
-    updateSplashProgress(100, 'Ошибка загрузки данных');
-    console.error('❌ Ошибка при загрузке данных:', loadError.message);
-    setTimeout(() => { hideSplash(); toast('Ошибка загрузки данных', false); }, 300);
-    return;
-  }
-
-  if (loadRes && loadRes.staff) {
-    updateSplashProgress(75, 'Обработка данных...');
-    state = normalizeState(loadRes);
-    saveState();
+  setTimeout(() => {
+    hideSplash();
     renderLogin();
     if (currentUser) renderAllAfterSync();
-
-    updateSplashProgress(100, 'Готово!');
-    setTimeout(() => {
-      hideSplash();
-      toast('Данные загружены', true);
-    }, 300);   // ← оставили 300 мс, чтобы полоска дошла до 100%
-  } else {
-    updateSplashProgress(100, 'Ошибка формата данных');
-    console.error('❌ Данные не получены или формат неверен:', loadRes);
-    setTimeout(() => { hideSplash(); toast('Ошибка формата данных', false); }, 300);
-  }
+  }, 300);
 }
   
  // Обработчик пушей для обновления интерфейса
