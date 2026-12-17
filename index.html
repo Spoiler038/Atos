@@ -522,7 +522,7 @@
   border-radius: 50%;
   pointer-events: none;
   z-index: 10;
-  
+
   background: linear-gradient(
     120deg,
     rgba(255,255,255,0) 42%,
@@ -534,21 +534,24 @@
   background-size: 400% 400%;
   transform: translateZ(1px);
   mix-blend-mode: screen;
-  
-  /* 25 секунд на цикл, плавный разгон/торможение */
+
   animation: logoShine 25s ease-in-out infinite;
-  
+
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* 0-25%: пауза (6.25 сек) */
-  0%, 25%   { background-position: 300% 300%; }
-  /* 25-75%: пролёт (12.5 сек, плавно) */
-  75%       { background-position: -300% -300%; }
-  /* 75-100%: пауза (6.25 сек) */
-  100%      { background-position: -300% -300%; }
+  /* 0-25%: пауза (6.25 сек) — блик полностью скрыт */
+  0%, 25%   { background-position: 500% 500%; opacity: 0; }
+  /* 25-30%: плавное появление */
+  30%       { opacity: 1; }
+  /* 30-70%: пролёт (10 сек, плавно) */
+  70%       { background-position: -500% -500%; opacity: 1; }
+  /* 70-75%: плавное исчезновение */
+  75%       { opacity: 0; }
+  /* 75-100%: пауза — блик скрыт */
+  100%      { background-position: -500% -500%; opacity: 0; }
 }
 
 /* Анимация поворота (влево-вправо попеременно) */
@@ -1334,29 +1337,44 @@ function normalizeState(s) {
 
 // Проверка состояния ТОЛЬКО через бэкенд
 let _pushToggleLoading = false;
+let _pushTogglePromise = null;
+
 async function updatePushToggleState() {
-  if (_pushToggleLoading) return;
+  // Если уже идёт запрос — дожидаемся его, а не выходим молча
+  if (_pushTogglePromise) return _pushTogglePromise;
+
   const toggle = $('#pushToggle');
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     toggle.checked = false; toggle.disabled = true; return;
   }
+
   _pushToggleLoading = true;
   toggle.disabled = true;
-  try {
-    if (pushSubscribed !== null && currentUser) {
-      toggle.checked = pushSubscribed;
-    } else if (currentUser && deviceId) {
-      const { data, error } = await gasCall({ action: 'get_push_sub', staffId: currentUser.staffId, device_id: deviceId });
-      if (error) { console.warn('get_push_sub:', error); return; }
-      pushSubscribed = !!(data && data.subscribed);
-      toggle.checked = pushSubscribed;
-    } else {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      toggle.checked = !!sub;
+
+  _pushTogglePromise = (async () => {
+    try {
+      if (pushSubscribed !== null && currentUser) {
+        toggle.checked = pushSubscribed;
+      } else if (currentUser && deviceId) {
+        const { data, error } = await gasCall({ action: 'get_push_sub', staffId: currentUser.staffId, device_id: deviceId });
+        if (error) { console.warn('get_push_sub:', error); return; }
+        pushSubscribed = !!(data && data.subscribed);
+        toggle.checked = pushSubscribed;
+      } else {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        toggle.checked = !!sub;
+      }
+    } catch (e) {
+      console.warn('updatePushToggleState:', e);
+    } finally {
+      toggle.disabled = false;
+      _pushToggleLoading = false;
+      _pushTogglePromise = null;
     }
-  } catch (e) { console.warn('updatePushToggleState:', e); }
-  finally { toggle.disabled = false; _pushToggleLoading = false; }
+  })();
+
+  return _pushTogglePromise;
 }
 
   // --- Показать версии GAS и SW в настройках ---
@@ -1761,18 +1779,21 @@ function selectStaff(id, name, roleTitle) {
   unlockScroll();
 }
 
-
-// Функция входа по ID (используется и для автовхода, и для кнопки)
-function loginAs(staffId) {
+ // Внутренняя — только переключение экрана, без побочных эффектов
+function enterApp(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
   currentUser = { staffId, role: person.role, name: person.name };
-  pushSubscribed = null;              // ← сброс кеша при любом входе
   $('#loginScreen').style.display = 'none';
   $('#appScreen').style.display = 'flex';
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
   startApp();
-  // ← подтягиваем состояние тоггла сразу после старта, не дожидаясь «Настроек»
+} 
+
+
+// Публичная — для автовхода (device_id), запускает updatePushToggleState
+function loginAs(staffId) {
+  enterApp(staffId);
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
 }
 
@@ -1784,37 +1805,34 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
-  // 1. Токен в фоне (не блокируем вход)
-  gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
+  // 1. Получаем токен и сразу сохраняем state (один save_all)
+  try {
+    const { data, error } = await gasCall({ action: 'generate_token', staffId });
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
-      gasCallPost({
+      await gasCallPost({
         action: 'save_all',
         token: data.token,
         state: { staff: state.staff, horses: state.horses, manipulations: state.manipulations, lessons: state.lessons, tasks: state.tasks }
-      }).catch(e => console.warn('save_all on login:', e));
+      });
+    } else {
+      saveState(); // fallback — без токена
     }
-  }).catch(e => console.warn('token error:', e));
-
-  saveState();
-
-  // 2. Восстановление push-подписки + загрузка состояния тоггла — ДОЖИДАЕМСЯ ЯВНО
-  try {
-    if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-      if (Notification.permission === 'granted') {
-        await subscribeToPush();
-      }
-    }
-    await updatePushToggleState();
   } catch (e) {
-    console.warn('push init on login:', e);
+    console.warn('token/save error:', e);
+    saveState();
   }
 
-  // 3. Небольшая пауза для анимации ⏳ (уменьшено с 3000 до 1200 — раз уже дождались)
-  await new Promise(r => setTimeout(r, 1200));
+  // 2. Push
+  try {
+    if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
+      if (Notification.permission === 'granted') await subscribeToPush();
+    }
+    await updatePushToggleState();
+  } catch (e) { console.warn('push init on login:', e); }
 
-  // 4. Переключаем экран
-  loginAs(staffId);
+  await new Promise(r => setTimeout(r, 1200));
+  enterApp(staffId);
 }
   
 // Обработчик кнопки "Войти" на экране входа
@@ -1968,32 +1986,38 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
   if (currentUser) {
-    // 1. Отписываем браузер
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub) await sub.unsubscribe();
     } catch (e) {}
-    // 2. Удаляем подписку на бэкенде (пока токен ещё есть)
+
     gasCall({
       action: 'delete_push_sub',
       staffId: currentUser.staffId,
       device_id: deviceId
     });
-    // 3. Отвязываем device_id от сотрудника (но НЕ стираем из localStorage!)
+
     const person = state.staff.find(s => s.id === currentUser.staffId);
     if (person) person.device_id = '';
-    gasCallPost({
-      action: 'save_all',
-      state: {
-      staff: state.staff,
-      horses: state.horses,
-      manipulations: state.manipulations,
-      lessons: state.lessons,
-      tasks: state.tasks
-      }
-    });
-    saveState();
+
+    // Один save_all — с токеном, пока он ещё есть
+    try {
+      await gasCallPost({
+        action: 'save_all',
+        state: {
+          staff: state.staff,
+          horses: state.horses,
+          manipulations: state.manipulations,
+          lessons: state.lessons,
+          tasks: state.tasks
+        }
+      });
+    } catch (e) { console.warn('logout save_all:', e); }
+
+    // Локальный кеш — без дебаунса (чтобы не было второго save_all)
+    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.removeItem('horse_crm_pending');
     localStorage.removeItem('horse_crm_jwt');
   }
   selectedStaffId = null;
@@ -2003,7 +2027,6 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#loginScreen').style.display = 'flex';
   renderLogin();
 });
-
 function allowedViews(role) {
   if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
   if (role === 'trainer') return ['schedule', 'tasks', 'horses', 'settings'];
