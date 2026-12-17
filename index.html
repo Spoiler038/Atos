@@ -1868,6 +1868,9 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
+// Небольшая пауза, чтобы пользователь увидел анимацию кнопки «⏳ Вход...»
+  await new Promise(r => setTimeout(r, 1200));
+  
   // 1. Сразу показываем интерфейс — БЕЗ updatePushToggleState (токена ещё нет)
   enterApp(staffId);
 
