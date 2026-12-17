@@ -523,44 +523,50 @@
   pointer-events: none;
   z-index: 10;
 
+  /* Более мягкий и узкий луч — без резкого ядра */
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0) 42%,
-    rgba(255,255,255,0.4) 48%,
-    rgba(255,255,255,0.9) 50%,
-    rgba(255,255,255,0.4) 52%,
-    rgba(255,255,255,0) 58%
+    rgba(255,255,255,0)    38%,
+    rgba(255,255,255,0.18) 46%,
+    rgba(255,255,255,0.55) 50%,
+    rgba(255,255,255,0.18) 54%,
+    rgba(255,255,255,0)    62%
   );
-  background-size: 200% 200%;          /* ← один проход градиента = одна вспышка */
+  background-size: 300% 300%;
   transform: translateZ(1px);
-  mix-blend-mode: screen;
+
+  /* Убираем screen — он даёт «бант» на пересечении маски */
+  mix-blend-mode: normal;
+  opacity: 0;
 
   animation: logoShine 30s ease-in-out infinite;
 
-  -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
-  mask-image: radial-gradient(circle, white 100%, transparent 100%);
+  /* Маска чуть мягче по краю */
+  -webkit-mask-image: radial-gradient(circle, white 92%, transparent 100%);
+  mask-image: radial-gradient(circle, white 92%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* Пауза 1: 0–10% (3 с) — блик скрыт */
-  0%, 10%   { background-position: 400% 400%; opacity: 0; }
+  /* Пауза 1: 0–10% (3 с) */
+  0%, 10%   { background-position: 450% 450%; opacity: 0; }
 
-  /* Пролёт 1: 10–35% (7.5 с) — плавно */
+  /* Пролёт 1: 10–35% (7.5 с) — диагональ сверху-слева вниз-вправо */
   10%       { opacity: 1; }
-  35%       { background-position: -400% -400%; opacity: 1; }
+  35%       { background-position: -150% -150%; opacity: 1; }
 
-  /* Пауза 2: 35–45% (3 с) — блик скрыт */
+  /* Пауза 2: 35–45% (3 с) */
   45%       { opacity: 0; }
 
-  /* Пролёт 2: 45–70% (7.5 с) — плавно */
+  /* Пролёт 2: 45–70% (7.5 с) — обратно */
   45%       { opacity: 0; }
   50%       { opacity: 1; }
-  70%       { background-position: 400% 400%; opacity: 1; }
+  70%       { background-position: 450% 450%; opacity: 1; }
 
-  /* Пауза 3: 70–100% (9 с) — блик скрыт */
+  /* Пауза 3: 70–100% (9 с) */
   75%       { opacity: 0; }
-  100%      { background-position: 400% 400%; opacity: 0; }
+  100%      { background-position: 450% 450%; opacity: 0; }
 }
+    
 /* Анимация поворота (влево-вправо попеременно) */
 @keyframes logoSwing {
   0%, 100% { transform: rotateY(0deg); }
