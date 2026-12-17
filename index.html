@@ -1297,6 +1297,23 @@ async function checkAppVersion() {
     console.warn('Не удалось проверить версию', e);
   }
 }
+
+  const KEY_PUSH = 'horse_crm_push_cache';
+
+function readPushCache() {
+  try { return JSON.parse(localStorage.getItem(KEY_PUSH) || '{}'); } catch (e) { return {}; }
+}
+function writePushCache(staffId, deviceId, subscribed) {
+  const c = readPushCache();
+  c[staffId] = { deviceId, subscribed, ts: Date.now() };
+  localStorage.setItem(KEY_PUSH, JSON.stringify(c));
+}
+function getPushCache(staffId, deviceId) {
+  const c = readPushCache();
+  const item = c[staffId];
+  if (item && item.deviceId === deviceId) return item.subscribed;
+  return null;
+}
   
 // --- Загрузка состояния ---
 async function loadState() {
@@ -1353,7 +1370,6 @@ let _pushToggleLoading = false;
 let _pushTogglePromise = null;
 
 async function updatePushToggleState() {
-  // Если уже идёт запрос — дожидаемся его, а не выходим молча
   if (_pushTogglePromise) return _pushTogglePromise;
 
   const toggle = $('#pushToggle');
@@ -1366,17 +1382,33 @@ async function updatePushToggleState() {
 
   _pushTogglePromise = (async () => {
     try {
-      if (pushSubscribed !== null && currentUser) {
+      if (!currentUser) return;
+
+      // 1. Сначала мгновенно — из кеша (если есть)
+      const cached = getPushCache(currentUser.staffId, deviceId);
+      if (cached !== null) {
+        pushSubscribed = cached;
+        toggle.checked = cached;
+      }
+
+      // 2. Затем фоном — сверяемся с GAS
+      const { data, error } = await gasCall({
+        action: 'get_push_sub',
+        staffId: currentUser.staffId,
+        device_id: deviceId
+      }, 5000);
+
+      if (!error && data) {
+        pushSubscribed = !!data.subscribed;
         toggle.checked = pushSubscribed;
-      } else if (currentUser && deviceId) {
-        const { data, error } = await gasCall({ action: 'get_push_sub', staffId: currentUser.staffId, device_id: deviceId });
-        if (error) { console.warn('get_push_sub:', error); return; }
-        pushSubscribed = !!(data && data.subscribed);
-        toggle.checked = pushSubscribed;
-      } else {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        toggle.checked = !!sub;
+        writePushCache(currentUser.staffId, deviceId, pushSubscribed);
+      } else if (cached === null) {
+        // Fallback: если кеша нет и GAS не ответил — берём push_enabled из state
+        const person = state.staff.find(s => s.id === currentUser.staffId);
+        if (person) {
+          pushSubscribed = !!person.push_enabled;
+          toggle.checked = pushSubscribed;
+        }
       }
     } catch (e) {
       console.warn('updatePushToggleState:', e);
@@ -1503,11 +1535,12 @@ $('#pushToggle').addEventListener('change', async (e) => {
   const person = currentUser ? state.staff.find(s => s.id === currentUser.staffId) : null;
 
   try {
-        if (wantOn) {
+    if (wantOn) {
       const ok = await subscribeToPush();
       if (!ok) { e.target.checked = false; toast('Не удалось включить уведомления', false); return; }
       if (person) person.push_enabled = true;
-      pushSubscribed = true; // ← обновить кеш
+      pushSubscribed = true;
+      writePushCache(currentUser.staffId, deviceId, true);   // ← кеш
       saveState();
       toast('Уведомления включены', true);
     } else {
@@ -1522,6 +1555,7 @@ $('#pushToggle').addEventListener('change', async (e) => {
       if (error) { e.target.checked = true; toast('Не удалось отключить', false); return; }
       if (person) person.push_enabled = false;
       pushSubscribed = false;
+      writePushCache(currentUser.staffId, deviceId, false);  // ← кеш
       saveState();
       toast('Уведомления отключены', true);
     }
@@ -1806,7 +1840,23 @@ function enterApp(staffId) {
 
 // Публичная — для автовхода (device_id), запускает updatePushToggleState
 function loginAs(staffId) {
-  enterApp(staffId);
+  const person = state.staff.find(s => s.id === staffId);
+  if (!person) return;
+  currentUser = { staffId, role: person.role, name: person.name };
+  $('#loginScreen').style.display = 'none';
+  $('#appScreen').style.display = 'flex';
+  $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
+
+  // Мгновенно ставим тоггл из кеша (если есть)
+  const cached = getPushCache(staffId, deviceId);
+  if (cached !== null) {
+    pushSubscribed = cached;
+    const toggle = $('#pushToggle');
+    if (toggle) toggle.checked = cached;
+  }
+
+  startApp();
+  // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
 }
 
@@ -1816,9 +1866,8 @@ async function doLogin(staffId) {
   if (!person) return;
 
   person.device_id = deviceId;
-  pushSubscribed = null;
 
-  // 1. Получаем токен и сразу сохраняем state (один save_all)
+  // 1. Токен + один save_all
   try {
     const { data, error } = await gasCall({ action: 'generate_token', staffId });
     if (!error && data && data.token) {
@@ -1826,26 +1875,35 @@ async function doLogin(staffId) {
       await gasCallPost({
         action: 'save_all',
         token: data.token,
-        state: { staff: state.staff, horses: state.horses, manipulations: state.manipulations, lessons: state.lessons, tasks: state.tasks }
+        state: {
+          staff: state.staff, horses: state.horses,
+          manipulations: state.manipulations,
+          lessons: state.lessons, tasks: state.tasks
+        }
       });
     } else {
-      saveState(); // fallback — без токена
+      saveState();
     }
   } catch (e) {
     console.warn('token/save error:', e);
     saveState();
   }
 
-  // 2. Push
-  try {
-    if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-      if (Notification.permission === 'granted') await subscribeToPush();
+  // 2. Push — НЕ ждём! Запускаем в фоне
+  if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
+    if (Notification.permission === 'granted') {
+      subscribeToPush()
+        .then(() => updatePushToggleState())
+        .catch(e => console.warn('push init:', e));
+    } else {
+      updatePushToggleState().catch(e => console.warn(e));
     }
-    await updatePushToggleState();
-  } catch (e) { console.warn('push init on login:', e); }
+  } else {
+    updatePushToggleState().catch(e => console.warn(e));
+  }
 
-  await new Promise(r => setTimeout(r, 1200));
-  enterApp(staffId);
+  // 3. Сразу входим (без паузы 1200 мс)
+  loginAs(staffId);
 }
   
 // Обработчик кнопки "Войти" на экране входа
