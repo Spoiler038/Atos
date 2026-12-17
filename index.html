@@ -1863,7 +1863,7 @@ async function doLogin(staffId) {
   pushSubscribed = null;
 
 // Небольшая пауза, чтобы пользователь увидел анимацию кнопки «⏳ Вход...»
-  await new Promise(r => setTimeout(r, 1200));
+  await new Promise(r => setTimeout(r, 2000));
   
   // 1. Сразу показываем интерфейс — БЕЗ updatePushToggleState (токена ещё нет)
   enterApp(staffId);
