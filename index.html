@@ -2636,23 +2636,27 @@ $('#deleteLessonCancel').addEventListener('click', () => {
 });
 
 // Подтверждение удаления
-
 $('#deleteLessonConfirm').addEventListener('click', async () => {
   if (!editingLessonId) return;
-  
+
   const btn = $('#deleteLessonConfirm');
+  const cancelBtn = $('#deleteLessonCancel');
   if (btn.classList.contains('loading')) return;
-  
+
   const idToDelete = editingLessonId;
   const origText = btn.textContent;
 
+  // Блокируем обе кнопки
   btn.classList.add('loading');
   btn.innerHTML = '<span class="hourglass">⏳</span> Удаление...';
-  
+  cancelBtn.disabled = true;
+  cancelBtn.style.opacity = '0.5';
+  cancelBtn.style.pointerEvents = 'none';
+
+  // Блюрим только фоновые экраны, НЕ модалку
   $('#appScreen').classList.add('app-blur');
   $('#loginScreen').classList.add('app-blur');
   $('#splashScreen').classList.add('app-blur');
-  $('#deleteLessonModal').classList.add('app-blur');
 
   try {
     await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete });
@@ -2666,21 +2670,28 @@ $('#deleteLessonConfirm').addEventListener('click', async () => {
 
   await new Promise(r => setTimeout(r, 400));
 
+  // Закрываем модалку только после завершения
   $('#deleteLessonModal').classList.remove('show');
   unlockScroll();
   editingLessonId = null;
-  
+
+  // Убираем размытие
   $('#appScreen').classList.remove('app-blur');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
-  $('#deleteLessonModal').classList.remove('app-blur');
 
+  // Разблокируем кнопки (на случай, если модалка ещё раз откроется)
   btn.classList.remove('loading');
   btn.textContent = origText;
+  cancelBtn.disabled = false;
+  cancelBtn.style.opacity = '';
+  cancelBtn.style.pointerEvents = '';
 
   renderCalendar();
   toast('Тренировка удалена', true);
 });
+
+  
 /* ===== ЗАДАЧИ ===== */
 let tasksPhase = 'pre';
 $$('#tasksPhaseTabs button').forEach(b => {
