@@ -1868,10 +1868,17 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
-  // 1. Токен и save_all — строго в фоне, НЕ блокируем вход
+  // 1. Сначала входим сразу — интерфейс появляется мгновенно
+  loginAs(staffId);
+
+  // 2. Локальный кеш + дебаунс-отправка в фоне
+  saveState();
+
+  // 3. Токен и save_all — в фоне
   gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
+
       gasCallPost({
         action: 'save_all',
         token: data.token,
@@ -1883,29 +1890,27 @@ async function doLogin(staffId) {
           tasks: state.tasks
         }
       }).catch(e => console.warn('save_all on login:', e));
-    } else {
-      console.warn('generate_token:', error);
-    }
-  }).catch(e => console.warn('token error:', e));
 
-  // Локальный кеш + дебаунс-отправка (не блокирует)
-  saveState();
-
-  // 2. Push — тоже в фоне, без await
-  if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-    if (Notification.permission === 'granted') {
-      subscribeToPush()
-        .then(() => updatePushToggleState())
-        .catch(e => console.warn('push init on login:', e));
+      // 4. Подписка — только ПОСЛЕ того как токен уже в localStorage
+      if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
+        if (Notification.permission === 'granted') {
+          subscribeToPush()
+            .then(() => updatePushToggleState())
+            .catch(e => console.warn('push init on login:', e));
+        } else {
+          updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+        }
+      } else {
+        updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+      }
     } else {
+      // Даже если токен не получили — обновим тоггл
       updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
     }
-  } else {
-    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-  }
-
-  // 3. Сразу входим — без паузы 1200 мс
-  loginAs(staffId);
+  }).catch(e => {
+    console.warn('token error:', e);
+    updatePushToggleState().catch(err => console.warn('updatePushToggleState:', err));
+  });
 }
   
 // Обработчик кнопки "Войти" на экране входа
