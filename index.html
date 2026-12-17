@@ -1362,7 +1362,6 @@ function normalizeState(s) {
   return s;
 }
 
-// Проверка состояния ТОЛЬКО через бэкенд
 let _pushToggleLoading = false;
 let _pushTogglePromise = null;
 
@@ -1373,22 +1372,23 @@ async function updatePushToggleState() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     toggle.checked = false; toggle.disabled = true; return;
   }
+  if (!currentUser) return;
 
   _pushToggleLoading = true;
   toggle.disabled = true;
 
   _pushTogglePromise = (async () => {
     try {
-      if (!currentUser) return;
+      const person = state.staff.find(s => s.id === currentUser.staffId);
+      const enabled = person ? !!person.push_enabled : false;
 
-      // 1. Сначала мгновенно — из кеша (если есть)
+      // 1. Мгновенно — из кеша (если есть) или из state
       const cached = getPushCache(currentUser.staffId, deviceId);
-      if (cached !== null) {
-        pushSubscribed = cached;
-        toggle.checked = cached;
-      }
+      const initial = cached !== null ? cached : enabled;
+      pushSubscribed = initial;
+      toggle.checked = initial;
 
-      // 2. Затем фоном — сверяемся с GAS
+      // 2. Сверка с GAS: есть ли подписка в таблице
       const { data, error } = await gasCall({
         action: 'get_push_sub',
         staffId: currentUser.staffId,
@@ -1396,16 +1396,23 @@ async function updatePushToggleState() {
       }, 5000);
 
       if (!error && data) {
-        pushSubscribed = !!data.subscribed;
-        toggle.checked = pushSubscribed;
-        writePushCache(currentUser.staffId, deviceId, pushSubscribed);
-      } else if (cached === null) {
-        // Fallback: если кеша нет и GAS не ответил — берём push_enabled из state
-        const person = state.staff.find(s => s.id === currentUser.staffId);
-        if (person) {
-          pushSubscribed = !!person.push_enabled;
-          toggle.checked = pushSubscribed;
+        const hasSub = !!data.subscribed;
+
+        // Тоггл всё равно отражает push_enabled (а не факт подписки)
+        pushSubscribed = enabled;
+        toggle.checked = enabled;
+        writePushCache(currentUser.staffId, deviceId, enabled);
+
+        // Если подписки в таблице нет, но push_enabled=true и разрешение есть — создаём
+        if (!hasSub && enabled && Notification.permission === 'granted') {
+          subscribeToPush()
+            .then(() => updatePushToggleState())
+            .catch(e => console.warn('auto subscribe:', e));
         }
+      } else {
+        // GAS не ответил — оставляем значение из state/кеша
+        pushSubscribed = initial;
+        toggle.checked = initial;
       }
     } catch (e) {
       console.warn('updatePushToggleState:', e);
@@ -1526,36 +1533,27 @@ async function subscribeToPush() {
   } catch (e) { console.error('Ошибка подписки:', e); return false; }
 }
   
-// Обработчик тоггла с откатом
+// Обработчик тоггла: управляет только push_enabled (видимый/silent), подписку НЕ удаляет
 $('#pushToggle').addEventListener('change', async (e) => {
-  const wantOn = e.target.checked;
+  const wantOn = e.target.checked; // true = видимые баннеры, false = только silent
   const person = currentUser ? state.staff.find(s => s.id === currentUser.staffId) : null;
+  if (!person) { e.target.checked = !wantOn; return; }
 
   try {
-    if (wantOn) {
-      const ok = await subscribeToPush();
-      if (!ok) { e.target.checked = false; toast('Не удалось включить уведомления', false); return; }
-      if (person) person.push_enabled = true;
-      pushSubscribed = true;
-      writePushCache(currentUser.staffId, deviceId, true);   // ← кеш
-      saveState();
-      toast('Уведомления включены', true);
-    } else {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) await sub.unsubscribe();
-      const { error } = await gasCall({
-        action: 'delete_push_sub',
-        staffId: person ? person.id : null,
-        device_id: deviceId
-      });
-      if (error) { e.target.checked = true; toast('Не удалось отключить', false); return; }
-      if (person) person.push_enabled = false;
-      pushSubscribed = false;
-      writePushCache(currentUser.staffId, deviceId, false);  // ← кеш
-      saveState();
-      toast('Уведомления отключены', true);
+    // Подписка должна существовать в обоих режимах (для silent-пушей тоже)
+    const ok = await subscribeToPush();
+    if (!ok) {
+      e.target.checked = !wantOn;
+      toast('Не удалось настроить подписку', false);
+      return;
     }
+
+    person.push_enabled = wantOn;
+    pushSubscribed = wantOn; // для UI: тоггл отражает push_enabled
+    writePushCache(currentUser.staffId, deviceId, wantOn);
+    saveState();
+
+    toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены (обновления будут приходить тихо)', true);
   } catch (err) {
     e.target.checked = !wantOn;
     toast('Ошибка: ' + (err.message || err), false);
@@ -1844,13 +1842,12 @@ function loginAs(staffId) {
   $('#appScreen').style.display = 'flex';
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
 
-  // Мгновенно ставим тоггл из кеша (если есть)
+    // Мгновенно ставим тоггл из кеша или из push_enabled
   const cached = getPushCache(staffId, deviceId);
-  if (cached !== null) {
-    pushSubscribed = cached;
-    const toggle = $('#pushToggle');
-    if (toggle) toggle.checked = cached;
-  }
+  const initial = cached !== null ? cached : !!person.push_enabled;
+  pushSubscribed = initial;
+  const toggle = $('#pushToggle');
+  if (toggle) toggle.checked = initial;
 
   startApp();
   // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
@@ -1891,11 +1888,11 @@ async function doLogin(staffId) {
         }
       }).catch(e => console.warn('save_all on login:', e));
 
-      if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
-        if (Notification.permission === 'granted') {
-          try {
-            await subscribeToPush();
-          } catch (e) { console.warn('subscribeToPush:', e); }
+     if ('serviceWorker' in navigator && 'PushManager' in window) {
+      if (Notification.permission === 'granted') {
+          subscribeToPush()
+          .then(() => updatePushToggleState())
+          .catch(e => console.warn('push init on login:', e));
         }
       }
     } else {
