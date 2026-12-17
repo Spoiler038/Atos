@@ -1866,43 +1866,45 @@ async function doLogin(staffId) {
   if (!person) return;
 
   person.device_id = deviceId;
+  pushSubscribed = null;
 
-  // 1. Токен + один save_all
-  try {
-    const { data, error } = await gasCall({ action: 'generate_token', staffId });
+  // 1. Токен и save_all — строго в фоне, НЕ блокируем вход
+  gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
-      await gasCallPost({
+      gasCallPost({
         action: 'save_all',
         token: data.token,
         state: {
-          staff: state.staff, horses: state.horses,
+          staff: state.staff,
+          horses: state.horses,
           manipulations: state.manipulations,
-          lessons: state.lessons, tasks: state.tasks
+          lessons: state.lessons,
+          tasks: state.tasks
         }
-      });
+      }).catch(e => console.warn('save_all on login:', e));
     } else {
-      saveState();
+      console.warn('generate_token:', error);
     }
-  } catch (e) {
-    console.warn('token/save error:', e);
-    saveState();
-  }
+  }).catch(e => console.warn('token error:', e));
 
-  // 2. Push — НЕ ждём! Запускаем в фоне
+  // Локальный кеш + дебаунс-отправка (не блокирует)
+  saveState();
+
+  // 2. Push — тоже в фоне, без await
   if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window) {
     if (Notification.permission === 'granted') {
       subscribeToPush()
         .then(() => updatePushToggleState())
-        .catch(e => console.warn('push init:', e));
+        .catch(e => console.warn('push init on login:', e));
     } else {
-      updatePushToggleState().catch(e => console.warn(e));
+      updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
     }
   } else {
-    updatePushToggleState().catch(e => console.warn(e));
+    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
   }
 
-  // 3. Сразу входим (без паузы 1200 мс)
+  // 3. Сразу входим — без паузы 1200 мс
   loginAs(staffId);
 }
   
