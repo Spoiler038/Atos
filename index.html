@@ -523,36 +523,33 @@
   pointer-events: none;
   z-index: 10;
 
-  /* Более мягкий и узкий луч — без резкого ядра */
+  /* Узкий мягкий луч — только один проход */
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0)    38%,
-    rgba(255,255,255,0.18) 46%,
-    rgba(255,255,255,0.55) 50%,
-    rgba(255,255,255,0.18) 54%,
-    rgba(255,255,255,0)    62%
+    rgba(255,255,255,0)    44%,
+    rgba(255,255,255,0.12) 48%,
+    rgba(255,255,255,0.45) 50%,
+    rgba(255,255,255,0.12) 52%,
+    rgba(255,255,255,0)    56%
   );
-  background-size: 300% 300%;
+  background-size: 250% 250%;
   transform: translateZ(1px);
-
-  /* Убираем screen — он даёт «бант» на пересечении маски */
   mix-blend-mode: normal;
   opacity: 0;
 
   animation: logoShine 30s ease-in-out infinite;
 
-  /* Маска чуть мягче по краю */
-  -webkit-mask-image: radial-gradient(circle, white 92%, transparent 100%);
-  mask-image: radial-gradient(circle, white 92%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle, white 90%, transparent 100%);
+  mask-image: radial-gradient(circle, white 90%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* Пауза 1: 0–10% (3 с) */
-  0%, 10%   { background-position: 450% 450%; opacity: 0; }
+  /* Пауза 1: 0–10% (3 с) — луч далеко за пределами */
+  0%, 10%   { background-position: 600% 600%; opacity: 0; }
 
-  /* Пролёт 1: 10–35% (7.5 с) — диагональ сверху-слева вниз-вправо */
+  /* Пролёт 1: 10–35% (7.5 с) — диагональ */
   10%       { opacity: 1; }
-  35%       { background-position: -150% -150%; opacity: 1; }
+  35%       { background-position: -200% -200%; opacity: 1; }
 
   /* Пауза 2: 35–45% (3 с) */
   45%       { opacity: 0; }
@@ -560,11 +557,11 @@
   /* Пролёт 2: 45–70% (7.5 с) — обратно */
   45%       { opacity: 0; }
   50%       { opacity: 1; }
-  70%       { background-position: 450% 450%; opacity: 1; }
+  70%       { background-position: 600% 600%; opacity: 1; }
 
   /* Пауза 3: 70–100% (9 с) */
   75%       { opacity: 0; }
-  100%      { background-position: 450% 450%; opacity: 0; }
+  100%      { background-position: 600% 600%; opacity: 0; }
 }
     
 /* Анимация поворота (влево-вправо попеременно) */
