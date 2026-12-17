@@ -531,35 +531,42 @@
     rgba(255,255,255,0.4) 52%,
     rgba(255,255,255,0) 58%
   );
-  background-size: 400% 400%;
+  background-size: 200% 200%;          /* ← один проход градиента = одна вспышка */
   transform: translateZ(1px);
   mix-blend-mode: screen;
 
-  animation: logoShine 25s ease-in-out infinite;
+  animation: logoShine 30s ease-in-out infinite;
 
   -webkit-mask-image: radial-gradient(circle, white 100%, transparent 100%);
   mask-image: radial-gradient(circle, white 100%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* 0-25%: пауза (6.25 сек) — блик полностью скрыт */
-  0%, 25%   { background-position: 500% 500%; opacity: 0; }
-  /* 25-30%: плавное появление */
-  30%       { opacity: 1; }
-  /* 30-70%: пролёт (10 сек, плавно) */
-  70%       { background-position: -500% -500%; opacity: 1; }
-  /* 70-75%: плавное исчезновение */
-  75%       { opacity: 0; }
-  /* 75-100%: пауза — блик скрыт */
-  100%      { background-position: -500% -500%; opacity: 0; }
-}
+  /* Пауза 1: 0–10% (3 с) — блик скрыт */
+  0%, 10%   { background-position: 400% 400%; opacity: 0; }
 
+  /* Пролёт 1: 10–35% (7.5 с) — плавно */
+  10%       { opacity: 1; }
+  35%       { background-position: -400% -400%; opacity: 1; }
+
+  /* Пауза 2: 35–45% (3 с) — блик скрыт */
+  45%       { opacity: 0; }
+
+  /* Пролёт 2: 45–70% (7.5 с) — плавно */
+  45%       { opacity: 0; }
+  50%       { opacity: 1; }
+  70%       { background-position: 400% 400%; opacity: 1; }
+
+  /* Пауза 3: 70–100% (9 с) — блик скрыт */
+  75%       { opacity: 0; }
+  100%      { background-position: 400% 400%; opacity: 0; }
+}
 /* Анимация поворота (влево-вправо попеременно) */
 @keyframes logoSwing {
   0%, 100% { transform: rotateY(0deg); }
-  25%      { transform: rotateY(-22deg); } /* Влево */
+  25%      { transform: rotateY(-25deg); } /* Влево */
   50%      { transform: rotateY(0deg); }
-  75%      { transform: rotateY(22deg); }  /* Вправо */
+  75%      { transform: rotateY(25deg); }  /* Вправо */
 }
     
 /* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
