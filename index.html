@@ -324,17 +324,33 @@
 
     .empty { text-align: center; color: var(--muted); padding: 24px 0; font-size: 13px; }
         .toast {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      background: var(--danger); color: #fff;
-      padding: 10px 16px; border-radius: 10px;
-      font-size: 13px; z-index: 2000; display: none;
-      width: 90%; /* Ширина 90% */
-      max-width: 480px; /* Чтобы на ПК не было слишком широко */
-      text-align: center;
-      box-shadow: 0 6px 20px rgba(0,0,0,.35);
-    }
-    .toast.show { display: block; }
-    .toast.success { background: var(--success); }
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--danger);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  z-index: 2000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: none;
+  width: calc(100% - 32px);
+  max-width: 480px;
+  text-align: center;
+  animation: fadeInOut 3s ease-in-out;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+.toast.success { background: var(--success); }
+
+@keyframes fadeInOut {
+  0%   { opacity: 0; top: 10px; }
+  15%  { opacity: 1; top: 20px; }
+  85%  { opacity: 1; top: 20px; }
+  100% { opacity: 0; top: 10px; }
+}
 
     .tabs-inline { display: flex; gap: 6px; margin-bottom: 10px; }
     .tabs-inline button {
@@ -1774,12 +1790,18 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => { setSyncStatus('offline'); });
 if (!navigator.onLine) setSyncStatus('offline');
 
-function toast(msg, ok = false) {
+function toast(msg, ok = false, duration = 3000) {
   const t = $('#toast');
+  if (!t) return;
   t.textContent = msg;
-  t.className = 'toast show' + (ok ? ' success' : '');
+  t.className = 'toast' + (ok ? ' success' : '');
+  // Перезапуск анимации
+  t.style.animation = 'none';
+  void t.offsetWidth;
+  t.style.animation = '';
+  t.style.display = 'block';
   clearTimeout(t._t);
-  t._t = setTimeout(() => t.classList.remove('show'), 2600);
+  t._t = setTimeout(() => { t.style.display = 'none'; }, duration);
 }
 
 function updateSplashProgress(percent, text) {
