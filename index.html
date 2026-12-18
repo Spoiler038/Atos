@@ -2152,12 +2152,12 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#loginScreen').classList.add('app-blur');
   $('#splashScreen').classList.add('app-blur');
 
-  await new Promise(r => setTimeout(r, 300));
+  await new Promise(r => setTimeout(r, 1000));
 
   // 2. Затемнение — 0.4 с (fadeout)
   $('#appScreen').classList.add('app-fadeout');
 
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise(r => setTimeout(r, 1100));
   
   if (currentUser) {
     try {
