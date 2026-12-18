@@ -3887,7 +3887,13 @@ function maybeStartTourForCurrentUser() {
   let done = {};
   try { done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}'); } catch (e) {}
   if (done[currentUser.staffId]) return;
-  setTimeout(() => startTour(), 800);
+
+  // Ждём два кадра (DOM + layout готовы), потом ещё небольшую паузу
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      setTimeout(() => startTour(), 300);
+    });
+  });
 }
 </script>
 </body>
