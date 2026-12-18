@@ -2148,32 +2148,38 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
 
-  // 1. Плавный блюр (1 сек) + затемнение (0.4 сек) — только визуал
+  // Запоминаем, кого выходим — до сброса
+  const userToLogout = currentUser ? { ...currentUser } : null;
+
+  // 1. СРАЗУ сбрасываем состояние (синхронно)
+  currentUser = null;
+  pushSubscribed = null;
+  selectedStaffId = null;
+  $('#selectedStaffName').textContent = 'Выберите из списка...';
+  localStorage.removeItem('horse_crm_jwt');
+
+  if (userToLogout) {
+    const person = state.staff.find(s => s.id === userToLogout.staffId);
+    if (person) person.device_id = '';
+  }
+
+  // 2. Анимация выхода: блюр 1с + затемнение 0.4с на #appScreen
   $('#appScreen').classList.add('app-blur');
-  $('#loginScreen').classList.add('app-blur');
-  $('#splashScreen').classList.add('app-blur');
-
-  await new Promise(r => setTimeout(r, 1000));   // ждём блюр
-
+  await new Promise(r => setTimeout(r, 1000));
   $('#appScreen').classList.add('app-fadeout');
+  await new Promise(r => setTimeout(r, 400));
 
-  await new Promise(r => setTimeout(r, 400));    // ждём затемнение
-
-  // 2. Сразу показываем экран входа — НЕ ждём фоновые запросы
+  // 3. Переключаем экран — БЕЗ app-blur на loginScreen
   $('#appScreen').style.display = 'none';
-  $('#loginScreen').style.display = 'flex';
   $('#appScreen').classList.remove('app-blur', 'app-fadeout');
+  $('#loginScreen').style.display = 'flex';
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
 
-  selectedStaffId = null;
-  $('#selectedStaffName').textContent = 'Выберите из списка...';
-  const userToLogout = currentUser;   // запоминаем до сброса
-  currentUser = null;
-  pushSubscribed = null;
+  // 4. Рендерим вход (currentUser уже null → автовход не сработает)
   renderLogin();
 
-  // 3. Фоновые процессы — после показа экрана входа
+  // 5. Фоновые запросы — не блокируют UI
   if (userToLogout) {
     (async () => {
       try {
@@ -2187,9 +2193,6 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
         staffId: userToLogout.staffId,
         device_id: deviceId
       });
-
-      const person = state.staff.find(s => s.id === userToLogout.staffId);
-      if (person) person.device_id = '';
 
       try {
         await gasCallPost({
@@ -2206,7 +2209,6 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
 
       localStorage.setItem(KEY, JSON.stringify(state));
       localStorage.removeItem('horse_crm_pending');
-      localStorage.removeItem('horse_crm_jwt');
     })();
   }
 });
