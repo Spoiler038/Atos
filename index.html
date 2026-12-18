@@ -1315,16 +1315,20 @@ async function checkAppVersion() {
             const regs = await navigator.serviceWorker.getRegistrations();
             for (let reg of regs) { await reg.update(); }
           }
+          // Обновить push-подписку перед reload, чтобы endpoint не протух
+          if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
+          try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
+          }
           window.location.reload();
         };
         
         // Кнопка «Позже» — просто закрывает модалку (обновление при следующем открытии)
         $('#updateCancelBtn').onclick = () => {
-          $('#updateModal').classList.remove('show');
-          $('#appScreen').classList.remove('app-blur');
-          $('#loginScreen').classList.remove('app-blur');
-          $('#splashScreen').classList.remove('app-blur');
-          unlockScroll();
+        $('#updateModal').classList.remove('show');
+        $('#appScreen').classList.remove('app-blur');
+        $('#loginScreen').classList.remove('app-blur');
+         $('#splashScreen').classList.remove('app-blur');
+        unlockScroll();
         };
       }
     } else {
@@ -2103,6 +2107,9 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
   if (currentUser) {
+      $('#appScreen').classList.add('app-blur');
+      $('#loginScreen').classList.add('app-blur');
+      $('#splashScreen').classList.add('app-blur');
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
@@ -2143,6 +2150,9 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   pushSubscribed = null;
   $('#appScreen').style.display = 'none';
   $('#loginScreen').style.display = 'flex';
+  $('#appScreen').classList.remove('app-blur');
+  $('#loginScreen').classList.remove('app-blur');
+  $('#splashScreen').classList.remove('app-blur');
   renderLogin();
 });
 function allowedViews(role) {
@@ -3449,11 +3459,13 @@ if ('serviceWorker' in navigator) {
             lockScroll();
 
             // Обработчик кнопки "Обновить"
-            $('#updateConfirmBtn').onclick = () => {
-              $('#updateModal').classList.remove('show');
-              // Размытие НЕ убираем, чтобы фон остался размытым во время reload
-              window.location.reload();
-            };
+           $('#updateConfirmBtn').onclick = async () => {
+            $('#updateModal').classList.remove('show');
+            if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
+            try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
+            }
+            window.location.reload();
+          };
 
             // Обработчик кнопки "Позже"
             $('#updateCancelBtn').onclick = () => {
