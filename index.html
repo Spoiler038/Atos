@@ -499,6 +499,12 @@
   user-select: none;
 }
 
+    .app-fadeout {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
 
 /* ===== АНИМАЦИЯ ЛОГОТИПА ===== */
 .logo-effect-wrap {
@@ -533,30 +539,28 @@
   z-index: 0;
   pointer-events: none;
 
-  /* Тёмно-золотая грань монеты */
+  /* Тёмно-золотая грань монеты с тёмным контуром */
   background: linear-gradient(
     90deg,
-    #3a2e18 0%,     /* тёмный контур слева */
-    #746338 8%,     /* тёмно-золотой */
-    #5a4a2a 50%,    /* чуть темнее в центре */
-    #746338 92%,
-    #3a2e18 100%    /* тёмный контур справа */
+    #2a2018 0%,
+    #746338 12%,
+    #5a4a2a 50%,
+    #746338 88%,
+    #2a2018 100%
   );
 
-  /* Делаем грань узкой: сдвигаем в сторону, оставляя видимой только сбоку */
-  transform: translateX(var(--edge-x, 0px)) scale(0.98);
-
-  /* Синхронно с поворотом */
+  /* Узкая грань: уменьшаем по ширине, чтобы не «выпирала» как сфера */
+  transform: translateX(0) scale(0.96, 0.99);
   animation: edgeMove 9s ease-in-out infinite;
 }
 
 @keyframes edgeMove {
-  0%, 100% { transform: translateX(0) scale(0.98); }
-  25%      { transform: translateX(-6px) scale(0.98); }
-  50%      { transform: translateX(0) scale(0.98); }
-  75%      { transform: translateX(6px) scale(0.98); }
+  0%, 100% { transform: translateX(0) scale(0.96, 0.99); }
+  25%      { transform: translateX(-5px) scale(0.96, 0.99); }
+  50%      { transform: translateX(0) scale(0.96, 0.99); }
+  75%      { transform: translateX(5px) scale(0.96, 0.99); }
 }
-
+    
 .logo-img {
   position: relative;
   z-index: 1;
@@ -579,12 +583,11 @@
 
 .logo-shine {
   position: absolute;
-  top: -5%; left: -5%; right: -5%; bottom: -5%;
+  inset: 0;                      /* было -5% — теперь точно в границах */
   border-radius: 50%;
   pointer-events: none;
   z-index: 10;
 
-  /* Очень узкий одиночный луч */
   background: linear-gradient(
     120deg,
     rgba(255,255,255,0)    47%,
@@ -600,8 +603,9 @@
 
   animation: logoShine 50s ease-in-out infinite;
 
-  -webkit-mask-image: radial-gradient(circle, white 90%, transparent 100%);
-  mask-image: radial-gradient(circle, white 90%, transparent 100%);
+  /* Маска строго по кругу логотипа */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 49%, transparent 50%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 49%, transparent 50%);
 }
 
 @keyframes logoShine {
@@ -2133,7 +2137,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
   if (currentUser) {
-      $('#appScreen').classList.add('app-blur');
+      $('#appScreen').classList.add('app-blur', 'app-fadeout');
       $('#loginScreen').classList.add('app-blur');
       $('#splashScreen').classList.add('app-blur');
     try {
@@ -2176,7 +2180,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   pushSubscribed = null;
   $('#appScreen').style.display = 'none';
   $('#loginScreen').style.display = 'flex';
-  $('#appScreen').classList.remove('app-blur');
+  $('#appScreen').classList.remove('app-blur', 'app-fadeout');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
   renderLogin();
