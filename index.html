@@ -583,46 +583,47 @@
 
 .logo-shine {
   position: absolute;
-  inset: 0;                      /* было -5% — теперь точно в границах */
+  inset: 0;
   border-radius: 50%;
   pointer-events: none;
   z-index: 10;
 
+  /* Шире луч — стопы 40%–60% вместо 47%–53% */
   background: linear-gradient(
     120deg,
-    rgba(255,255,255,0)    47%,
-    rgba(255,255,255,0.08) 49.5%,
-    rgba(255,255,255,0.35) 50%,
-    rgba(255,255,255,0.08) 50.5%,
-    rgba(255,255,255,0)    53%
+    rgba(255,255,255,0)    40%,
+    rgba(255,255,255,0.12) 46%,
+    rgba(255,255,255,0.45) 50%,
+    rgba(255,255,255,0.12) 54%,
+    rgba(255,255,255,0)    60%
   );
-  background-size: 250% 250%;
+  background-size: 180% 180%;     /* было 250% — луч крупнее и медленнее */
   transform: translateZ(0);
   mix-blend-mode: normal;
   opacity: 0;
 
   animation: logoShine 50s ease-in-out infinite;
 
-  /* Маска строго по кругу логотипа */
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 49%, transparent 50%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 49%, transparent 50%);
+  /* Маска по кругу логотипа, но чуть мягче — 48% → 50% */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 48%, transparent 50%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 48%, transparent 50%);
 }
 
 @keyframes logoShine {
   /* Пауза 1: 0–40% (20 с) */
-  0%, 40%   { background-position: 800% 800%; opacity: 0; }
+  0%, 40%   { background-position: 600% 600%; opacity: 0; }
 
   /* Появление */
   45%       { opacity: 1; }
 
-  /* Один медленный пролёт: 45–60% (7.5 с) */
-  60%       { background-position: -400% -400%; opacity: 1; }
+  /* Медленный пролёт: 45–65% (10 с) */
+  65%       { background-position: -300% -300%; opacity: 1; }
 
   /* Исчезновение */
-  65%       { opacity: 0; }
+  70%       { opacity: 0; }
 
-  /* Пауза 2: 65–100% (17.5 с) */
-  100%      { background-position: -400% -400%; opacity: 0; }
+  /* Пауза 2: 70–100% (15 с) */
+  100%      { background-position: -300% -300%; opacity: 0; }
 }
   
     
