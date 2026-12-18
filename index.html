@@ -499,7 +499,11 @@
   user-select: none;
 }
 
-   
+.app-fadeout {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
 
 /* ===== АНИМАЦИЯ ЛОГОТИПА ===== */
 .logo-effect-wrap {
@@ -583,41 +587,41 @@
   pointer-events: none;
   z-index: 10;
 
-  /* Шире луч — стопы 40%–60% вместо 47%–53% */
+  /* Полоса нормальной ширины — проходит через весь круг */
   background: linear-gradient(
-  120deg,
-  rgba(255,255,255,0)    35%,
-  rgba(255,255,255,0.10) 43%,
-  rgba(255,255,255,0.40) 50%,
-  rgba(255,255,255,0.10) 57%,
-  rgba(255,255,255,0)    65%
-);
-  background-size: 180% 180%;     /* было 250% — луч крупнее и медленнее */
+    120deg,
+    rgba(255,255,255,0)    34%,
+    rgba(255,255,255,0.10) 44%,
+    rgba(255,255,255,0.40) 50%,
+    rgba(255,255,255,0.10) 56%,
+    rgba(255,255,255,0)    66%
+  );
+  background-size: 150% 150%;     /* было 180% — теперь полоса шире */
   transform: translateZ(0);
   mix-blend-mode: normal;
   opacity: 0;
 
   animation: logoShine 50s ease-in-out infinite;
 
-  /* Маска по кругу логотипа, но чуть мягче — 48% → 50% */
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 48%, transparent 50%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 48%, transparent 50%);
+  /* Маска — строго по кругу логотипа, без срезания луча */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 99%, transparent 100%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 99%, transparent 100%);
 }
 
 @keyframes logoShine {
-  /* Пауза 1: 0–40% (20 с) */
+  /* Пауза 1 */
   0%, 40%   { background-position: 600% 600%; opacity: 0; }
 
   /* Появление */
   45%       { opacity: 1; }
 
-  /* Медленный пролёт: 45–65% (10 с) */
+  /* Пролёт через весь диаметр: от 600% до -300% */
   65%       { background-position: -300% -300%; opacity: 1; }
 
   /* Исчезновение */
   70%       { opacity: 0; }
 
-  /* Пауза 2: 70–100% (15 с) */
+  /* Пауза 2 */
   100%      { background-position: -300% -300%; opacity: 0; }
 }
   
@@ -2143,12 +2147,16 @@ $('#logoutCancelBtn').addEventListener('click', () => {
 $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
-  // 1. Сначала блюр — он плавно проявится за 0.3 с (transition уже в .app-blur)
+    // 1. Блюр — 0.3 с
   $('#appScreen').classList.add('app-blur');
   $('#loginScreen').classList.add('app-blur');
   $('#splashScreen').classList.add('app-blur');
 
-  // Даём блюру проявиться, пока идут фоновые запросы
+  await new Promise(r => setTimeout(r, 300));
+
+  // 2. Затемнение — 0.4 с (fadeout)
+  $('#appScreen').classList.add('app-fadeout');
+
   await new Promise(r => setTimeout(r, 400));
   
   if (currentUser) {
@@ -2188,15 +2196,19 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   }
   selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
-  currentUser = null;
   pushSubscribed = null;
-  $('#appScreen').style.display = 'none';
-  $('#loginScreen').style.display = 'flex';
-  $('#appScreen').classList.remove('app-blur');
+    // Убираем блюр и затемнение
+  $('#appScreen').classList.remove('app-blur', 'app-fadeout');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
+
+  currentUser = null;
+  $('#appScreen').style.display = 'none';
+  $('#loginScreen').style.display = 'flex';
   renderLogin();
 });
+
+  
 function allowedViews(role) {
   if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
   if (role === 'trainer') return ['schedule', 'tasks', 'horses', 'settings'];
