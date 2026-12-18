@@ -499,12 +499,7 @@
   user-select: none;
 }
 
-    .app-fadeout {
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  pointer-events: none;
-}
-
+   
 
 /* ===== АНИМАЦИЯ ЛОГОТИПА ===== */
 .logo-effect-wrap {
@@ -590,13 +585,13 @@
 
   /* Шире луч — стопы 40%–60% вместо 47%–53% */
   background: linear-gradient(
-    120deg,
-    rgba(255,255,255,0)    40%,
-    rgba(255,255,255,0.12) 46%,
-    rgba(255,255,255,0.45) 50%,
-    rgba(255,255,255,0.12) 54%,
-    rgba(255,255,255,0)    60%
-  );
+  120deg,
+  rgba(255,255,255,0)    35%,
+  rgba(255,255,255,0.10) 43%,
+  rgba(255,255,255,0.40) 50%,
+  rgba(255,255,255,0.10) 57%,
+  rgba(255,255,255,0)    65%
+);
   background-size: 180% 180%;     /* было 250% — луч крупнее и медленнее */
   transform: translateZ(0);
   mix-blend-mode: normal;
@@ -2041,14 +2036,25 @@ $('#passSubmitBtn').addEventListener('click', async () => {
 
   const inputPass = String($('#loginPassword').value).trim();
 
-  const setLoading = (on) => {
+    const setLoading = (on) => {
+    const cancelBtn = $('#passCancelBtn');
     if (on) {
       btn.classList.add('loading');
       btn.dataset.origText = btn.textContent;
       btn.innerHTML = '<span class="hourglass">⏳</span> Вход...';
+      if (cancelBtn) {
+        cancelBtn.disabled = true;
+        cancelBtn.style.opacity = '0.5';
+        cancelBtn.style.pointerEvents = 'none';
+      }
     } else {
       btn.classList.remove('loading');
       btn.textContent = btn.dataset.origText || 'Войти';
+      if (cancelBtn) {
+        cancelBtn.disabled = false;
+        cancelBtn.style.opacity = '';
+        cancelBtn.style.pointerEvents = '';
+      }
     }
   };
 
@@ -2093,7 +2099,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
     return;
   }
-
+    
   // ---------- ветка 3: обычный вход ----------
   const inputHash = await hashPassword(inputPass);
   if (inputHash !== person.password_hash) {
@@ -2137,10 +2143,15 @@ $('#logoutCancelBtn').addEventListener('click', () => {
 $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
+  // 1. Сначала блюр — он плавно проявится за 0.3 с (transition уже в .app-blur)
+  $('#appScreen').classList.add('app-blur');
+  $('#loginScreen').classList.add('app-blur');
+  $('#splashScreen').classList.add('app-blur');
+
+  // Даём блюру проявиться, пока идут фоновые запросы
+  await new Promise(r => setTimeout(r, 400));
+  
   if (currentUser) {
-      $('#appScreen').classList.add('app-blur', 'app-fadeout');
-      $('#loginScreen').classList.add('app-blur');
-      $('#splashScreen').classList.add('app-blur');
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
@@ -2181,7 +2192,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   pushSubscribed = null;
   $('#appScreen').style.display = 'none';
   $('#loginScreen').style.display = 'flex';
-  $('#appScreen').classList.remove('app-blur', 'app-fadeout');
+  $('#appScreen').classList.remove('app-blur');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
   renderLogin();
