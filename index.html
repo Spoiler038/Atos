@@ -806,6 +806,103 @@
   color: var(--accent-2);
   font-weight: 600;
 }
+
+
+    /* ===== ТУР ОБУЧЕНИЯ (Атос) ===== */
+.tour-highlight {
+  position: fixed;
+  z-index: 9002;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--accent-2), 0 0 0 9999px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 9003;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  width: calc(100% - 24px);
+  max-width: 456px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
+}
+
+.tour-step-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.4px;
+}
+
+.tour-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.tour-text {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.tour-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: all 0.2s;
+}
+
+.tour-dot.active {
+  background: var(--accent-2);
+  width: 18px;
+  border-radius: 3px;
+}
+
+.tour-btn-link {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tour-btn-primary {
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  color: #fff8ec;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
   </style>
 </head>
 <body>
@@ -833,6 +930,21 @@
     </div>
   </div>
   <div id="toast" class="toast"></div>
+
+  <!-- ТУР ОБУЧЕНИЯ -->
+<div id="tourOverlay" style="display:none; position:fixed; inset:0; background:transparent; z-index:9001;"></div>
+<div id="tourHighlight" class="tour-highlight" style="display:none;"></div>
+<div id="tourCard" class="tour-card" style="display:none;">
+  <div class="tour-step-label" id="tourStepLabel"></div>
+  <div class="tour-title" id="tourTitle"></div>
+  <div class="tour-text" id="tourText"></div>
+  <div class="tour-buttons">
+    <div class="tour-dots" id="tourDots"></div>
+    <button id="tourPrevBtn" class="tour-btn-link" onclick="tourPrev()" style="display:none;">Назад</button>
+    <button class="tour-btn-link" onclick="skipTour()">Пропустить</button>
+    <button id="tourNextBtn" class="tour-btn-primary" onclick="tourNext()">Далее</button>
+  </div>
+</div>
 
     <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
         <div style="text-align:center;margin-bottom:24px;">
@@ -1017,6 +1129,7 @@
       <div class="view" id="viewSettings">
         <div class="card">
           <h2>Настройки</h2>
+          <button id="tourHelpBtn" onclick="startTour()" title="Обучение" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;">❓ Обучение</button>
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
             <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
             <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
@@ -1942,6 +2055,7 @@ function loginAs(staffId) {
   startApp();
   // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+   maybeStartTourForCurrentUser(); 
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
@@ -3549,6 +3663,231 @@ if ('serviceWorker' in navigator) {
       };
     }).catch(err => console.warn('SW:', err));
   });
+}
+
+  /* ===== ТУР ОБУЧЕНИЯ ===== */
+let _tourStep = 0;
+let _tourSteps = [];
+
+function getTourSteps(role) {
+  const common = [
+    {
+      title: '👋 Добро пожаловать!',
+      text: 'Это приложение конного клуба «Атос». Для закрытия любого открытого окна — нажмите на затемнённую область вне него. Этот тур можно закрыть кнопкой «Пропустить».',
+      target: null,
+      position: 'center'
+    },
+    {
+      title: '📅 Расписание',
+      text: 'В разделе «Расписание» отображаются тренировки. Переключайте режимы Месяц / Неделя / День. Нажмите на ячейку или тренировку, чтобы открыть детали (для владельца — редактирование).',
+      target: '.nav-btn[data-view="schedule"]',
+      position: 'top',
+      before: () => switchView('schedule')
+    },
+    {
+      title: '✅ Задачи',
+      text: 'В разделе «Задачи» — чек-лист манипуляций до и после тренировки. Отмечайте выполненные задачи галочкой. Владелец может назначать исполнителей.',
+      target: '.nav-btn[data-view="tasks"]',
+      position: 'top',
+      before: () => switchView('tasks')
+    },
+    {
+      title: '🐎 Лошади',
+      text: 'Раздел «Лошади» показывает манипуляции на сегодня по каждой лошади и процент готовности к тренировке.',
+      target: '.nav-btn[data-view="horses"]',
+      position: 'top',
+      before: () => switchView('horses')
+    }
+  ];
+
+  if (role === 'owner') {
+    common.push({
+      title: '⚙️ Админ',
+      text: 'В разделе «Админ» вы управляете сотрудниками, лошадьми и списком манипуляций. Роли сотрудников переключаются нажатием на бейдж.',
+      target: '.nav-btn[data-view="admin"]',
+      position: 'top',
+      before: () => switchView('admin')
+    });
+  }
+
+  common.push({
+    title: '🛠️ Настройки',
+    text: 'В «Настройках» можно включить/выключить пуш-уведомления, посмотреть версии GAS / SW / App и запустить обучение заново.',
+    target: '.nav-btn[data-view="settings"]',
+    position: 'top',
+    before: () => switchView('settings')
+  });
+
+  common.push({
+    title: '🔔 Пуш-уведомления',
+    text: 'Переключатель включает и отключает уведомления на этом устройстве. При выключении вы продолжаете получать тихие обновления данных без баннеров.',
+    target: '#pushToggle',
+    position: 'bottom',
+    before: () => switchView('settings')
+  });
+
+  common.push({
+    title: '🔄 Синхронизация',
+    text: 'Кнопка облачка в шапке запускает ручную синхронизацию с сервером. Она же показывает статус: зелёный — успех, жёлтый — идёт, красный — ошибка.',
+    target: '#syncBtn',
+    position: 'bottom',
+    before: () => switchView('schedule')
+  });
+
+  common.push({
+    title: '🚪 Выход',
+    text: 'Кнопка выхода в шапке отвязывает устройство от сотрудника и отключает push-подписку. Для входа снова потребуется пароль.',
+    target: '#logoutBtn',
+    position: 'bottom'
+  });
+
+  common.push({
+    title: '❓ Повторное обучение',
+    text: 'Чтобы пройти обучение снова, откройте «Настройки» и нажмите «❓ Обучение».',
+    target: '#tourHelpBtn',
+    position: 'top',
+    before: () => switchView('settings')
+  });
+
+  return common;
+}
+
+function startTour() {
+  if (!currentUser) return;
+  _tourSteps = getTourSteps(currentUser.role);
+  _tourStep = 0;
+  _showTourStep();
+}
+
+function tourPrev() {
+  if (_tourStep > 0) {
+    _tourStep--;
+    _showTourStep();
+  }
+}
+
+function tourNext() {
+  if (_tourStep >= _tourSteps.length - 1) {
+    skipTour();
+    return;
+  }
+  _tourStep++;
+  _showTourStep();
+}
+
+function skipTour() {
+  _hideTour();
+  // Флаг прохождения — по staffId (чтобы не показывать повторно этому сотруднику)
+  if (currentUser && currentUser.staffId) {
+    try {
+      const done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}');
+      done[currentUser.staffId] = true;
+      localStorage.setItem('horse_crm_tour_done', JSON.stringify(done));
+    } catch (e) {}
+  }
+}
+
+function _hideTour() {
+  const card = document.getElementById('tourCard');
+  const hl = document.getElementById('tourHighlight');
+  const ov = document.getElementById('tourOverlay');
+  if (card) card.style.display = 'none';
+  if (hl) hl.style.display = 'none';
+  if (ov) ov.style.display = 'none';
+}
+
+function _centerTourCard(card) {
+  card.style.top = '50%';
+  card.style.bottom = 'auto';
+  card.style.transform = 'translateX(-50%) translateY(-50%)';
+}
+
+function _showTourStep() {
+  const step = _tourSteps[_tourStep];
+  if (!step) return;
+  const total = _tourSteps.length;
+
+  if (step.before) {
+    try { step.before(); } catch (e) { console.warn('tour before:', e); }
+  }
+
+  setTimeout(() => {
+    const card = document.getElementById('tourCard');
+    const highlight = document.getElementById('tourHighlight');
+    const overlay = document.getElementById('tourOverlay');
+    if (!card) return;
+
+    document.getElementById('tourStepLabel').textContent = `${_tourStep + 1} из ${total}`;
+    document.getElementById('tourTitle').textContent = step.title;
+    document.getElementById('tourText').textContent = step.text;
+    document.getElementById('tourNextBtn').textContent = _tourStep === total - 1 ? 'Готово' : 'Далее';
+    const prevBtn = document.getElementById('tourPrevBtn');
+    if (prevBtn) prevBtn.style.display = _tourStep === 0 ? 'none' : 'inline-block';
+
+    document.getElementById('tourDots').innerHTML = _tourSteps.map((_, i) =>
+      `<div class="tour-dot${i === _tourStep ? ' active' : ''}"></div>`
+    ).join('');
+
+    overlay.style.display = 'block';
+    card.style.display = 'block';
+    card.style.top = 'auto';
+    card.style.bottom = 'auto';
+    card.style.transform = 'translateX(-50%)';
+
+    if (step.target) {
+      const el = document.querySelector(step.target);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const p = 8;
+        highlight.style.cssText = `display:block;left:${r.left - p}px;top:${r.top - p}px;width:${r.width + p * 2}px;height:${r.height + p * 2}px;`;
+        // Прокрутить элемент в видимую область, если нужно
+        if (r.top < 0 || r.bottom > window.innerHeight) {
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+
+        const cardHeight = card.offsetHeight;
+        const margin = 12;
+        const spaceAbove = r.top;
+        const spaceBelow = window.innerHeight - r.bottom;
+
+        // Если элемент внизу и места под ним мало — карточку НАД ним
+        if (step.position === 'bottom' || spaceBelow < cardHeight + margin) {
+          if (spaceAbove > cardHeight + margin) {
+            card.style.bottom = (window.innerHeight - r.top + margin) + 'px';
+            card.style.top = 'auto';
+          } else {
+            _centerTourCard(card);
+          }
+        } else {
+          // Иначе — ПОД элементом
+          if (spaceBelow > cardHeight + margin) {
+            card.style.top = (r.bottom + margin) + 'px';
+            card.style.bottom = 'auto';
+          } else if (spaceAbove > cardHeight + margin) {
+            card.style.bottom = (window.innerHeight - r.top + margin) + 'px';
+            card.style.top = 'auto';
+          } else {
+            _centerTourCard(card);
+          }
+        }
+      } else {
+        highlight.style.display = 'none';
+        _centerTourCard(card);
+      }
+    } else {
+      highlight.style.display = 'none';
+      _centerTourCard(card);
+    }
+  }, step.before ? 250 : 0);
+}
+
+// Показывать тур при первом входе конкретного сотрудника
+function maybeStartTourForCurrentUser() {
+  if (!currentUser || !currentUser.staffId) return;
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}'); } catch (e) {}
+  if (done[currentUser.staffId]) return;
+  setTimeout(() => startTour(), 800);
 }
 </script>
 </body>
