@@ -2147,67 +2147,69 @@ $('#logoutCancelBtn').addEventListener('click', () => {
 $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#logoutModal').classList.remove('show');
   unlockScroll();
-    // 1. Блюр — 0.3 с
+
+  // 1. Плавный блюр (1 сек) + затемнение (0.4 сек) — только визуал
   $('#appScreen').classList.add('app-blur');
   $('#loginScreen').classList.add('app-blur');
   $('#splashScreen').classList.add('app-blur');
 
-  await new Promise(r => setTimeout(r, 1000));
+  await new Promise(r => setTimeout(r, 1000));   // ждём блюр
 
-  // 2. Затемнение — 0.4 с (fadeout)
   $('#appScreen').classList.add('app-fadeout');
 
-  await new Promise(r => setTimeout(r, 1100));
-  
-  if (currentUser) {
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) await sub.unsubscribe();
-    } catch (e) {}
+  await new Promise(r => setTimeout(r, 400));    // ждём затемнение
 
-    gasCall({
-      action: 'delete_push_sub',
-      staffId: currentUser.staffId,
-      device_id: deviceId
-    });
-
-    const person = state.staff.find(s => s.id === currentUser.staffId);
-    if (person) person.device_id = '';
-
-    // Один save_all — с токеном, пока он ещё есть
-    try {
-      await gasCallPost({
-        action: 'save_all',
-        state: {
-          staff: state.staff,
-          horses: state.horses,
-          manipulations: state.manipulations,
-          lessons: state.lessons,
-          tasks: state.tasks
-        }
-      });
-    } catch (e) { console.warn('logout save_all:', e); }
-
-    // Локальный кеш — без дебаунса (чтобы не было второго save_all)
-    localStorage.setItem(KEY, JSON.stringify(state));
-    localStorage.removeItem('horse_crm_pending');
-    localStorage.removeItem('horse_crm_jwt');
-  }
-  selectedStaffId = null;
-  $('#selectedStaffName').textContent = 'Выберите из списка...';
-  pushSubscribed = null;
-    // Убираем блюр и затемнение
+  // 2. Сразу показываем экран входа — НЕ ждём фоновые запросы
+  $('#appScreen').style.display = 'none';
+  $('#loginScreen').style.display = 'flex';
   $('#appScreen').classList.remove('app-blur', 'app-fadeout');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
 
+  selectedStaffId = null;
+  $('#selectedStaffName').textContent = 'Выберите из списка...';
+  const userToLogout = currentUser;   // запоминаем до сброса
   currentUser = null;
-  $('#appScreen').style.display = 'none';
-  $('#loginScreen').style.display = 'flex';
+  pushSubscribed = null;
   renderLogin();
-});
 
+  // 3. Фоновые процессы — после показа экрана входа
+  if (userToLogout) {
+    (async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) await sub.unsubscribe();
+      } catch (e) {}
+
+      gasCall({
+        action: 'delete_push_sub',
+        staffId: userToLogout.staffId,
+        device_id: deviceId
+      });
+
+      const person = state.staff.find(s => s.id === userToLogout.staffId);
+      if (person) person.device_id = '';
+
+      try {
+        await gasCallPost({
+          action: 'save_all',
+          state: {
+            staff: state.staff,
+            horses: state.horses,
+            manipulations: state.manipulations,
+            lessons: state.lessons,
+            tasks: state.tasks
+          }
+        });
+      } catch (e) { console.warn('logout save_all:', e); }
+
+      localStorage.setItem(KEY, JSON.stringify(state));
+      localStorage.removeItem('horse_crm_pending');
+      localStorage.removeItem('horse_crm_jwt');
+    })();
+  }
+});
   
 function allowedViews(role) {
   if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
