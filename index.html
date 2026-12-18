@@ -609,20 +609,30 @@
 }
 
 @keyframes logoShine {
-  /* Пауза 1 */
-  0%, 40%   { background-position: 600% 600%; opacity: 0; }
+  /* Короткая пауза в начале: 0–5% (2.5 с при 50s) — блик почти сразу */
+  0%, 5%    { background-position: 600% 600%; opacity: 0; }
 
   /* Появление */
-  45%       { opacity: 1; }
+  8%        { opacity: 1; }
 
-  /* Пролёт через весь диаметр: от 600% до -300% */
-  65%       { background-position: -300% -300%; opacity: 1; }
+  /* Пролёт 1: 8–28% (10 с) */
+  28%       { background-position: -300% -300%; opacity: 1; }
+
+  /* Плавное исчезновение */
+  31%       { opacity: 0; }
+
+  /* ПАУЗА между бликами: 31–40% (4.5 с) */
+  40%       { background-position: -300% -300%; opacity: 0; }
+
+  /* Пролёт 2 (обратно): 40–60% (10 с) */
+  43%       { opacity: 1; }
+  60%       { background-position: 600% 600%; opacity: 1; }
 
   /* Исчезновение */
-  70%       { opacity: 0; }
+  63%       { opacity: 0; }
 
-  /* Пауза 2 */
-  100%      { background-position: -300% -300%; opacity: 0; }
+  /* Пауза в конце: 63–100% (18.5 с) */
+  100%      { background-position: 600% 600%; opacity: 0; }
 }
   
     
