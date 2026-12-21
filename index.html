@@ -3882,6 +3882,10 @@ function startTour() {
   if (!currentUser) return;
   _tourSteps = getTourSteps(currentUser.role);
   _tourStep = 0;
+
+  // Сразу переключаем на «Расписание» (первый шаг — приветствие, потом шаги по разделам)
+  switchView('schedule');
+
   _showTourStep();
 }
 
