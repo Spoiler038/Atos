@@ -1282,6 +1282,21 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ПОДТВЕРЖДЕНИЯ УДАЛЕНИЯ (сотрудник/лошадь/манипуляция) -->
+<div class="overlay center-modal" id="deleteEntityModal">
+  <div class="sheet">
+    <h3 id="deleteEntityTitle" style="color:#ef4444;">⚠️ Удалить?</h3>
+    <div class="field" style="text-align:center; margin-bottom:20px;">
+      <span id="deleteEntityText"></span><br>
+      <span style="font-size:12px; color:var(--muted);">Это действие нельзя отменить.</span>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="deleteEntityCancel">Отмена</button>
+      <button class="btn danger" id="deleteEntityConfirm">Удалить</button>
+    </div>
+  </div>
+</div>
+
       <!-- МОДАЛКА КОДА СБРОСА -->
   <div class="overlay center-modal" id="resetCodeModal">
     <div class="sheet">
@@ -3268,6 +3283,34 @@ $$('#manipPhaseTabs button').forEach(b => {
   });
 });
 
+let _deleteEntityCallback = null;
+
+function openDeleteConfirm(title, text, onConfirm) {
+  const modal = $('#deleteEntityModal');
+  if (!modal) { if (confirm(title + '\n' + text)) onConfirm && onConfirm(); return; }
+  $('#deleteEntityTitle').textContent = title;
+  $('#deleteEntityText').textContent = text;
+  _deleteEntityCallback = onConfirm;
+  modal.classList.add('show');
+  lockScroll();
+}
+
+$('#deleteEntityCancel').addEventListener('click', () => {
+  $('#deleteEntityModal').classList.remove('show');
+  unlockScroll();
+  _deleteEntityCallback = null;
+});
+
+$('#deleteEntityConfirm').addEventListener('click', async () => {
+  const btn = $('#deleteEntityConfirm');
+  if (btn.classList.contains('loading')) return;
+  const cb = _deleteEntityCallback;
+  $('#deleteEntityModal').classList.remove('show');
+  unlockScroll();
+  _deleteEntityCallback = null;
+  if (cb) await cb();
+});
+  
 function renderAdmin() {
       $('#staffAdminList').innerHTML = state.staff.map(s => `
     <div class="staff-row">
@@ -3300,20 +3343,83 @@ function renderAdmin() {
     saveState(); renderAdmin();
   });
   
+    // Удаление сотрудника
   $$('[data-del-staff]').forEach(b => b.onclick = () => {
-    state.staff = state.staff.filter(x => x.id !== b.dataset.delStaff);
-    saveState(); renderAdmin();
+    const staffId = b.dataset.delStaff;
+    const person = state.staff.find(x => x.id === staffId);
+    if (!person) return;
+
+    // Проверяем, есть ли у него тренировки/задачи
+    const hasLessons = state.lessons.some(l => l.trainerId === staffId);
+    const hasTasks = state.tasks.some(t => t.staffId === staffId);
+    let warn = '';
+    if (hasLessons) warn += ' Он указан тренером в некоторых тренировках (останутся с пометкой «—»).';
+    if (hasTasks) warn += ' Назначенные ему задачи будут освобождены (без исполнителя).';
+
+    openDeleteConfirm(
+      '⚠️ Удалить сотрудника?',
+      `Удалить сотрудника «${person.name}»? Его подписки на уведомления будут удалены.${warn}`,
+      async () => {
+        // 1. Удалить все подписки сотрудника на бэкенде (по staffId)
+        gasCall({ action: 'delete_push_sub', staffId })
+          .catch(e => console.warn('delete_push_sub:', e));
+
+        // 2. Освободить его задачи (staffId = null)
+        state.tasks.forEach(t => { if (t.staffId === staffId) t.staffId = null; });
+
+        // 3. Удалить сотрудника
+        state.staff = state.staff.filter(x => x.id !== staffId);
+
+        saveState();
+        renderAdmin();
+      }
+    );
   });
-  
+
+  // Удаление лошади
   $$('[data-del-horse]').forEach(b => b.onclick = () => {
-    state.horses = state.horses.filter(x => x.id !== b.dataset.delHorse);
-    saveState(); renderAdmin();
+    const horseId = b.dataset.delHorse;
+    const horse = state.horses.find(x => x.id === horseId);
+    if (!horse) return;
+
+    const hasLessons = state.lessons.some(l => l.horseId === horseId);
+    const warn = hasLessons ? ' Тренировки с этой лошадью останутся (с пометкой «—»).' : '';
+
+    openDeleteConfirm(
+      '⚠️ Удалить лошадь?',
+      `Удалить лошадь «${horse.name}»?${warn}`,
+      async () => {
+        state.horses = state.horses.filter(x => x.id !== horseId);
+        saveState();
+        renderAdmin();
+      }
+    );
   });
+
+  // Удаление манипуляции (каскадно удаляем задачи по ней)
   $$('[data-del-manip]').forEach(b => b.onclick = () => {
-    state.manipulations[manipPhase] = state.manipulations[manipPhase].filter(x => x.id !== b.dataset.delManip);
-    saveState(); renderAdmin();
+    const manipId = b.dataset.delManip;
+    const phase = manipPhase;
+    const manip = state.manipulations[phase].find(x => x.id === manipId);
+    if (!manip) return;
+
+    const tasksCount = state.tasks.filter(t => t.manipId === manipId && t.phase === phase).length;
+    const warn = tasksCount
+      ? ` Задачи по этой манипуляции (${tasksCount} шт.) будут удалены из чек-листов.`
+      : '';
+
+    openDeleteConfirm(
+      '⚠️ Удалить манипуляцию?',
+      `Удалить манипуляцию «${manip.name}»?${warn}`,
+      async () => {
+        state.manipulations[phase] = state.manipulations[phase].filter(x => x.id !== manipId);
+        // Каскадно удалить задачи по этой манипуляции
+        state.tasks = state.tasks.filter(t => !(t.manipId === manipId && t.phase === phase));
+        saveState();
+        renderAdmin();
+      }
+    );
   });
-}
 
 let currentResetCode = ''; // Переменная для хранения кода
 
