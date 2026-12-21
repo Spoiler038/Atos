@@ -3897,15 +3897,24 @@ function _showTourStep() {
 
 // Показывать тур при первом входе конкретного сотрудника
 function maybeStartTourForCurrentUser() {
-  if (!currentUser || !currentUser.staffId) return;
+  console.log('🔍 maybeStartTour:', { currentUser, done: localStorage.getItem('horse_crm_tour_done') });
+  if (!currentUser || !currentUser.staffId) {
+    console.log('⏭️ выход: нет currentUser/staffId');
+    return;
+  }
   let done = {};
   try { done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}'); } catch (e) {}
-  if (done[currentUser.staffId]) return;
-
-  // Ждём два кадра (DOM + layout готовы), потом ещё небольшую паузу
+  if (done[currentUser.staffId]) {
+    console.log('⏭️ выход: тур уже пройден для', currentUser.staffId);
+    return;
+  }
+  console.log('▶️ запуск тура через rAF');
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      setTimeout(() => startTour(), 300);
+      setTimeout(() => {
+        console.log('▶️ startTour() вызван');
+        startTour();
+      }, 300);
     });
   });
 }
