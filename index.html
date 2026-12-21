@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/ios/icon-180x180.png">  
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Конный клуб — CRM</title>
+  <title>Конный клуб</title>
     <!-- Сплеш-скрин для iOS -->
   <link rel="apple-touch-startup-image" href="icons/splash.png">
   <link rel="icon" type="image/png" href="icons/android/icon-192x192.png">
@@ -1581,13 +1581,11 @@ async function updatePushToggleState() {
       const person = state.staff.find(s => s.id === currentUser.staffId);
       const enabled = person ? !!person.push_enabled : false;
 
-      // 1. Мгновенно — из кеша (если есть) или из state
       const cached = getPushCache(currentUser.staffId, deviceId);
       const initial = cached !== null ? cached : enabled;
       pushSubscribed = initial;
       toggle.checked = initial;
 
-      // 2. Сверка с GAS: есть ли подписка в таблице
       const { data, error } = await gasCall({
         action: 'get_push_sub',
         staffId: currentUser.staffId,
@@ -1595,21 +1593,10 @@ async function updatePushToggleState() {
       }, 5000);
 
       if (!error && data) {
-        const hasSub = !!data.subscribed;
-
-        // Тоггл всё равно отражает push_enabled (а не факт подписки)
         pushSubscribed = enabled;
         toggle.checked = enabled;
         writePushCache(currentUser.staffId, deviceId, enabled);
-
-        // Если подписки в таблице нет, но push_enabled=true и разрешение есть — создаём
-        if (!hasSub && enabled && Notification.permission === 'granted') {
-          subscribeToPush()
-            .then(() => updatePushToggleState())
-            .catch(e => console.warn('auto subscribe:', e));
-        }
       } else {
-        // GAS не ответил — оставляем значение из state/кеша
         pushSubscribed = initial;
         toggle.checked = initial;
       }
@@ -1624,7 +1611,7 @@ async function updatePushToggleState() {
 
   return _pushTogglePromise;
 }
-
+  
   // --- Показать версии GAS и SW в настройках ---
 async function updateVersionLabels() {
   // 1. Версия GAS (APP_CLIENT_VERSION)
@@ -1707,17 +1694,41 @@ document.addEventListener('click', async (e) => {
   // Подписка с возвратом true/false
 async function subscribeToPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !currentUser) return false;
+
   try {
-    const registration = await navigator.serviceWorker.ready;
-    let subscription = await registration.pushManager.getSubscription();
+    // 1. Дождаться регистрации SW
+    const reg = await navigator.serviceWorker.ready;
+
+    // 2. Дождаться состояния activated (до 5 с)
+    if (!reg.active || reg.active.state !== 'activated') {
+      await new Promise(resolve => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const check = () => {
+          if (reg.active && reg.active.state === 'activated') return finish();
+          setTimeout(check, 150);
+        };
+        check();
+        setTimeout(finish, 5000); // максимум 5 с
+      });
+    }
+
+    if (!reg.active || reg.active.state !== 'activated') {
+      console.warn('SW не активирован за 5 с — подписка отложена');
+      return false;
+    }
+
+    // 3. Проверить/создать подписку
+    let subscription = await reg.pushManager.getSubscription();
     if (!subscription) {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') return false;
-      subscription = await registration.pushManager.subscribe({
+      subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array('BO5mDuU0D0DbYXwwHi_Q6XeuwobMS3G9eRX4NwlOKoDNGC4EXFx8k1Hn4L47rDuImr8dKSjlhQEo53vvEj5Feog')
       });
     }
+
     const subJson = subscription.toJSON();
     const { error } = await gasCall({
       action: 'save_push_sub',
@@ -1729,7 +1740,10 @@ async function subscribeToPush() {
     });
     if (error) { console.error('save_push_sub:', error); return false; }
     return true;
-  } catch (e) { console.error('Ошибка подписки:', e); return false; }
+  } catch (e) {
+    console.error('Ошибка подписки:', e);
+    return false;
+  }
 }
   
 // Обработчик тоггла: управляет только push_enabled (видимый/silent), подписку НЕ удаляет
@@ -2068,10 +2082,10 @@ async function doLogin(staffId) {
   person.device_id = deviceId;
   pushSubscribed = null;
 
-// Небольшая пауза, чтобы пользователь увидел анимацию кнопки «⏳ Вход...»
+  // Пауза для анимации
   await new Promise(r => setTimeout(r, 2000));
-  
-  // 1. Сразу показываем интерфейс — БЕЗ updatePushToggleState (токена ещё нет)
+
+  // 1. Сразу показываем интерфейс
   enterApp(staffId);
 
   // 2. Локальный кеш + дебаунс
@@ -2094,17 +2108,19 @@ async function doLogin(staffId) {
         }
       }).catch(e => console.warn('save_all on login:', e));
 
-     if ('serviceWorker' in navigator && 'PushManager' in window) {
-      if (Notification.permission === 'granted') {
-          subscribeToPush()
-          .then(() => updatePushToggleState())
-          .catch(e => console.warn('push init on login:', e));
+      // Авто-подписка — всегда при granted (для видимых и silent-пушей)
+      if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
+        try {
+          await subscribeToPush();
+        } catch (e) {
+          console.warn('push init on login:', e);
         }
       }
     } else {
       console.warn('generate_token:', error);
     }
-    // В любом случае — обновляем тоггл (уже с токеном, если он есть)
+
+    // Один вызов обновления тоггла в конце
     updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
   }).catch(e => {
     console.warn('token error:', e);
@@ -3617,54 +3633,50 @@ $('#tasksNextDate').addEventListener('click', () => {
 })();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').then((reg) => {
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
 
-    
-      // Проверяем обновления каждые 5 минут (SW + версия приложения)
-  setInterval(() => {
-    reg.update();
-    checkAppVersion();
-  }, 300000);
+    // Проверяем обновления каждые 5 минут (SW + версия приложения)
+    setInterval(() => {
+      reg.update();
+      checkAppVersion();
+    }, 300000);
 
-            reg.onupdatefound = () => {
-        const installingWorker = reg.installing;
-        if (!installingWorker) return;
-        installingWorker.onstatechange = () => {
-          if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            
-            // 🔥 РАЗМЫВАЕМ ФОН
-            $('#appScreen').classList.add('app-blur');
-            $('#loginScreen').classList.add('app-blur');
-            $('#splashScreen').classList.add('app-blur');
+    reg.onupdatefound = () => {
+      const installingWorker = reg.installing;
+      if (!installingWorker) return;
+      installingWorker.onstatechange = () => {
+        if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // 🔥 РАЗМЫВАЕМ ФОН
+          $('#appScreen').classList.add('app-blur');
+          $('#loginScreen').classList.add('app-blur');
+          $('#splashScreen').classList.add('app-blur');
 
-            // Появилось обновление — показываем красивую шторку
-            $('#updateModal').classList.add('show');
-            lockScroll();
+          // Появилось обновление — показываем красивую шторку
+          $('#updateModal').classList.add('show');
+          lockScroll();
 
-            // Обработчик кнопки "Обновить"
-           $('#updateConfirmBtn').onclick = async () => {
+          // Обработчик кнопки "Обновить"
+          $('#updateConfirmBtn').onclick = async () => {
             $('#updateModal').classList.remove('show');
             if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
-            try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
+              try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
             }
             window.location.reload();
           };
 
-            // Обработчик кнопки "Позже"
-            $('#updateCancelBtn').onclick = () => {
-              $('#updateModal').classList.remove('show');
-              // Убираем размытие, если пользователь отложил обновление
-              $('#appScreen').classList.remove('app-blur');
-              $('#loginScreen').classList.remove('app-blur');
-              $('#splashScreen').classList.remove('app-blur');
-              unlockScroll();
-            };
-          }
-        };
+          // Обработчик кнопки "Позже"
+          $('#updateCancelBtn').onclick = () => {
+            $('#updateModal').classList.remove('show');
+            // Убираем размытие, если пользователь отложил обновление
+            $('#appScreen').classList.remove('app-blur');
+            $('#loginScreen').classList.remove('app-blur');
+            $('#splashScreen').classList.remove('app-blur');
+            unlockScroll();
+          };
+        }
       };
-    }).catch(err => console.warn('SW:', err));
-  });
+    };
+  }).catch(err => console.warn('SW:', err));
 }
 
   /* ===== ТУР ОБУЧЕНИЯ ===== */
@@ -3675,7 +3687,7 @@ function getTourSteps(role) {
   const common = [
     {
       title: '👋 Добро пожаловать!',
-      text: 'Это приложение конного клуба «Атос». Для закрытия любого открытого окна — нажмите на затемнённую область вне него. Этот тур можно закрыть кнопкой «Пропустить».',
+      text: 'Это приложение конного клуба «Атос». Этот тур можно закрыть кнопкой «Пропустить», при желании, всегда можно запустить заново из раздела "Настройки"',
       target: null,
       position: 'center'
     },
