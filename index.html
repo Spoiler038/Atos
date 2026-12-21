@@ -3824,7 +3824,7 @@ function getTourSteps(role) {
   const common = [
     {
       title: '👋 Добро пожаловать!',
-      text: 'Это приложение конного клуба «Атос». Этот тур можно закрыть кнопкой «Пропустить», при желании, обучение всегда можно запустить заново из раздела "Настройки"',
+      text: 'Это приложение конного клуба «Атос». Этот тур можно закрыть кнопкой «Пропустить», при желании обучение всегда можно запустить заново из раздела «Настройки».',
       target: null,
       position: 'center'
     },
@@ -3833,21 +3833,21 @@ function getTourSteps(role) {
       text: 'В разделе «Расписание» отображаются тренировки. Переключайте режимы Месяц / Неделя / День. Нажмите на ячейку или тренировку, чтобы открыть детали (для владельца — редактирование).',
       target: '.nav-btn[data-view="schedule"]',
       position: 'top',
-      before: () => switchView('schedule')
+      before: () => goToView('schedule')
     },
     {
       title: '✅ Задачи',
       text: 'В разделе «Задачи» — чек-лист манипуляций до и после тренировки. Отмечайте выполненные задачи галочкой. Владелец может назначать исполнителей.',
       target: '.nav-btn[data-view="tasks"]',
       position: 'top',
-      before: () => switchView('tasks')
+      before: () => goToView('tasks')
     },
     {
       title: '🐎 Лошади',
       text: 'Раздел «Лошади» показывает манипуляции на сегодня по каждой лошади и процент готовности к тренировке.',
       target: '.nav-btn[data-view="horses"]',
       position: 'top',
-      before: () => switchView('horses')
+      before: () => goToView('horses')
     }
   ];
 
@@ -3857,7 +3857,7 @@ function getTourSteps(role) {
       text: 'В разделе «Админ» вы управляете сотрудниками, лошадьми и списком манипуляций. Роли сотрудников переключаются нажатием на бейдж.',
       target: '.nav-btn[data-view="admin"]',
       position: 'top',
-      before: () => switchView('admin')
+      before: () => goToView('admin')
     });
   }
 
@@ -3866,25 +3866,25 @@ function getTourSteps(role) {
     text: 'В «Настройках» можно включить/выключить пуш-уведомления, посмотреть версии GAS / SW / App и запустить обучение заново.',
     target: '.nav-btn[data-view="settings"]',
     position: 'top',
-    before: () => switchView('settings')
+    before: () => goToView('settings')
   });
 
-    common.push({
+  common.push({
     title: '🔔 Пуш-уведомления',
     text: 'Переключатель включает и отключает уведомления на этом устройстве. При выключении вы продолжаете получать тихие обновления данных без баннеров.',
     target: '#pushToggleLabel',
     position: 'top',
-    before: () => switchView('settings'),
-    highlight: 'pill',        // овальная подсветка
-    padX: 14, padY: 8         // больше вокруг тоггла
+    before: () => goToView('settings'),
+    highlight: 'pill',
+    padX: 14,
+    padY: 8
   });
 
   common.push({
     title: '🔄 Синхронизация',
     text: 'Кнопка облачка в шапке запускает ручную синхронизацию с сервером. Она же показывает статус: зелёный — успех, жёлтый — идёт, красный — ошибка.',
     target: '#syncBtn',
-    position: 'bottom',
-    before: () => switchView('schedule')
+    position: 'bottom'
   });
 
   common.push({
@@ -3899,7 +3899,7 @@ function getTourSteps(role) {
     text: 'Чтобы пройти обучение снова, откройте «Настройки» и нажмите «❓ Обучение».',
     target: '#tourHelpBtn',
     position: 'top',
-    before: () => switchView('settings')
+    before: () => goToView('settings')
   });
 
   return common;
