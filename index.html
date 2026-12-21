@@ -2457,6 +2457,32 @@ function switchView(view) {
 }
 }
 
+  function goToView(view) {
+  if (!currentUser) return;
+  const views = allowedViews(currentUser.role);
+  if (!views.includes(view)) return;
+
+  // 1. Активная кнопка
+  const allBtns = Array.from(document.querySelectorAll('#bottomNav .nav-btn'));
+  const oldBtn = document.querySelector('#bottomNav .nav-btn.active');
+  const newBtn = document.querySelector(`#bottomNav .nav-btn[data-view="${view}"]`);
+  if (newBtn && newBtn !== oldBtn) {
+    const oldIndex = allBtns.indexOf(oldBtn);
+    const newIndex = allBtns.indexOf(newBtn);
+    let direction = null;
+    if (newIndex > oldIndex) direction = 'right';
+    if (newIndex < oldIndex) direction = 'left';
+    moveNavBubble(newBtn, true, direction);
+    updateActiveNavBtn(newBtn);
+  } else if (newBtn) {
+    // уже активна — просто гарантируем классы
+    newBtn.classList.add('active');
+  }
+
+  // 2. Переключаем раздел
+  switchView(view);
+}
+  
 // Функция для позиционирования капли
 function moveNavBubble(btn, animateStretch = false, direction = null) {
   const bubble = document.getElementById('navBubble');
@@ -3879,14 +3905,13 @@ function getTourSteps(role) {
   return common;
 }
 
+
+  
 function startTour() {
   if (!currentUser) return;
   _tourSteps = getTourSteps(currentUser.role);
   _tourStep = 0;
-
-  // Сразу переключаем на «Расписание» (первый шаг — приветствие, потом шаги по разделам)
-  switchView('schedule');
-
+  goToView('schedule');   // переключит раздел + активную кнопку + каплю
   _showTourStep();
 }
 
