@@ -2049,6 +2049,7 @@ function enterApp(staffId) {
   $('#appScreen').style.display = 'flex';
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
   startApp();
+  maybeStartTourForCurrentUser()
 } 
 
 
@@ -2071,7 +2072,6 @@ function loginAs(staffId) {
   startApp();
   // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-  maybeStartTourForCurrentUser(); 
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
@@ -3897,24 +3897,15 @@ function _showTourStep() {
 
 // Показывать тур при первом входе конкретного сотрудника
 function maybeStartTourForCurrentUser() {
-  console.log('🔍 maybeStartTour:', { currentUser, done: localStorage.getItem('horse_crm_tour_done') });
-  if (!currentUser || !currentUser.staffId) {
-    console.log('⏭️ выход: нет currentUser/staffId');
-    return;
-  }
+  console.log('🔍 maybeStart:', { currentUser, done: localStorage.getItem('horse_crm_tour_done') });
+  if (!currentUser || !currentUser.staffId) { console.log('⏭️ нет currentUser'); return; }
   let done = {};
   try { done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}'); } catch (e) {}
-  if (done[currentUser.staffId]) {
-    console.log('⏭️ выход: тур уже пройден для', currentUser.staffId);
-    return;
-  }
-  console.log('▶️ запуск тура через rAF');
+  if (done[currentUser.staffId]) { console.log('⏭️ уже пройден'); return; }
+  console.log('▶️ запускаю');
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      setTimeout(() => {
-        console.log('▶️ startTour() вызван');
-        startTour();
-      }, 300);
+      setTimeout(() => { console.log('▶️ startTour'); startTour(); }, 300);
     });
   });
 }
