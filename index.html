@@ -2071,7 +2071,7 @@ function loginAs(staffId) {
   startApp();
   // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-   maybeStartTourForCurrentUser(); 
+  maybeStartTourForCurrentUser(); 
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
