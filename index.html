@@ -818,6 +818,10 @@
   transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
 }
 
+.tour-highlight.tour-highlight--pill {
+  border-radius: 999px;
+}
+
 .tour-card {
   position: fixed;
   z-index: 9003;
@@ -1134,7 +1138,7 @@
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
             <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
-            <label style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
+            <label id="pushToggleLabel" style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
               <input type="checkbox" id="pushToggle" style="opacity: 0; width: 0; height: 0;">
               <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: #4a3826; border-radius: 24px; transition: .3s;"></span>
               <span style="position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #f5ecd9; border-radius: 50%; transition: .3s;" class="slider-thumb"></span>
@@ -3732,12 +3736,14 @@ function getTourSteps(role) {
     before: () => switchView('settings')
   });
 
-  common.push({
+    common.push({
     title: '🔔 Пуш-уведомления',
     text: 'Переключатель включает и отключает уведомления на этом устройстве. При выключении вы продолжаете получать тихие обновления данных без баннеров.',
-    target: '#pushToggle',
-    position: 'bottom',
-    before: () => switchView('settings')
+    target: '#pushToggleLabel',
+    position: 'top',
+    before: () => switchView('settings'),
+    highlight: 'pill',        // овальная подсветка
+    padX: 14, padY: 8         // больше вокруг тоггла
   });
 
   common.push({
@@ -3848,12 +3854,17 @@ function _showTourStep() {
     card.style.bottom = 'auto';
     card.style.transform = 'translateX(-50%)';
 
-    if (step.target) {
+        if (step.target) {
       const el = document.querySelector(step.target);
       if (el) {
         const r = el.getBoundingClientRect();
-        const p = 8;
-        highlight.style.cssText = `display:block;left:${r.left - p}px;top:${r.top - p}px;width:${r.width + p * 2}px;height:${r.height + p * 2}px;`;
+        const padX = step.padX != null ? step.padX : 8;
+        const padY = step.padY != null ? step.padY : 8;
+
+        // Овальная подсветка — по флагу step.highlight === 'pill'
+        highlight.className = 'tour-highlight' + (step.highlight === 'pill' ? ' tour-highlight--pill' : '');
+        highlight.style.cssText = `display:block;left:${r.left - padX}px;top:${r.top - padY}px;width:${r.width + padX * 2}px;height:${r.height + padY * 2}px;`;
+
         // Прокрутить элемент в видимую область, если нужно
         if (r.top < 0 || r.bottom > window.innerHeight) {
           el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -3861,24 +3872,29 @@ function _showTourStep() {
 
         const cardHeight = card.offsetHeight;
         const margin = 12;
-        const spaceAbove = r.top;
-        const spaceBelow = window.innerHeight - r.bottom;
+        const spaceAbove = r.top - padY;
+        const spaceBelow = window.innerHeight - (r.bottom + padY);
 
-        // Если элемент внизу и места под ним мало — карточку НАД ним
-        if (step.position === 'bottom' || spaceBelow < cardHeight + margin) {
+        // Для position: 'top' — предпочитаем НАД; для 'bottom' — ПОД (если места хватает)
+        const preferTop = step.position === 'top' || spaceBelow < cardHeight + margin;
+
+        if (preferTop) {
           if (spaceAbove > cardHeight + margin) {
-            card.style.bottom = (window.innerHeight - r.top + margin) + 'px';
+            card.style.bottom = (window.innerHeight - (r.top - padY) + margin) + 'px';
             card.style.top = 'auto';
+          } else if (spaceBelow > cardHeight + margin) {
+            // сверху не хватило — ставим снизу
+            card.style.top = (r.bottom + padY + margin) + 'px';
+            card.style.bottom = 'auto';
           } else {
             _centerTourCard(card);
           }
         } else {
-          // Иначе — ПОД элементом
           if (spaceBelow > cardHeight + margin) {
-            card.style.top = (r.bottom + margin) + 'px';
+            card.style.top = (r.bottom + padY + margin) + 'px';
             card.style.bottom = 'auto';
           } else if (spaceAbove > cardHeight + margin) {
-            card.style.bottom = (window.innerHeight - r.top + margin) + 'px';
+            card.style.bottom = (window.innerHeight - (r.top - padY) + margin) + 'px';
             card.style.top = 'auto';
           } else {
             _centerTourCard(card);
