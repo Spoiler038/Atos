@@ -339,7 +339,7 @@
   width: calc(100% - 32px);
   max-width: 480px;
   text-align: center;
-  animation: fadeInOut 3s ease-in-out;
+  animation: fadeInOut 3s ease-in-out forwards;
   word-break: break-word;
   box-sizing: border-box;
 }
@@ -944,11 +944,12 @@
   <div class="tour-title" id="tourTitle"></div>
   <div class="tour-text" id="tourText"></div>
   <div class="tour-buttons">
-    <div class="tour-dots" id="tourDots"></div>
-    <button id="tourPrevBtn" class="tour-btn-link" onclick="tourPrev()" style="display:none;">Назад</button>
-    <button class="tour-btn-link" onclick="skipTour()">Пропустить</button>
-    <button id="tourNextBtn" class="tour-btn-primary" onclick="tourNext()">Далее</button>
-  </div>
+  <div class="tour-dots" id="tourDots"></div>
+  <button id="tourPrevBtn" class="tour-btn-link" onclick="tourPrev()" style="display:none;">Назад</button>
+  <button id="tourRemindBtn" class="tour-btn-link" onclick="remindTour()" style="display:none;">Напомнить</button>
+  <button id="tourCloseBtn" class="tour-btn-link" onclick="skipTour()">Закрыть</button>
+  <button id="tourNextBtn" class="tour-btn-primary" onclick="tourNext()">Далее</button>
+</div>
 </div>
 
     <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
@@ -1986,15 +1987,21 @@ if (!navigator.onLine) setSyncStatus('offline');
 function toast(msg, ok = false, duration = 3000) {
   const t = $('#toast');
   if (!t) return;
+
   t.textContent = msg;
   t.className = 'toast' + (ok ? ' success' : '');
-  // Перезапуск анимации
+  t.style.animationDuration = duration + 'ms';
+
+  t.style.display = 'none';
   t.style.animation = 'none';
   void t.offsetWidth;
   t.style.animation = '';
   t.style.display = 'block';
-  clearTimeout(t._t);
-  t._t = setTimeout(() => { t.style.display = 'none'; }, duration);
+
+  t.onanimationend = () => {
+    t.style.display = 'none';
+    t.onanimationend = null;
+  };
 }
 
 function updateSplashProgress(percent, text) {
@@ -3963,6 +3970,18 @@ function skipTour() {
   }
 }
 
+	function remindTour() {
+  _hideTour();
+  // Не отмечаем тур пройденным — при следующем входе/запуске покажется снова
+  if (currentUser && currentUser.staffId) {
+    try {
+      const done = JSON.parse(localStorage.getItem('horse_crm_tour_done') || '{}');
+      delete done[currentUser.staffId];
+      localStorage.setItem('horse_crm_tour_done', JSON.stringify(done));
+    } catch (e) {}
+  }
+}
+
 function _hideTour() {
   const card = document.getElementById('tourCard');
   const hl = document.getElementById('tourHighlight');
@@ -3999,6 +4018,8 @@ function _showTourStep() {
     document.getElementById('tourNextBtn').textContent = _tourStep === total - 1 ? 'Готово' : 'Далее';
     const prevBtn = document.getElementById('tourPrevBtn');
     if (prevBtn) prevBtn.style.display = _tourStep === 0 ? 'none' : 'inline-block';
+	const remindBtn = document.getElementById('tourRemindBtn');
+    if (remindBtn) remindBtn.style.display = _tourStep === 0 ? 'inline-block' : 'none';
 
     document.getElementById('tourDots').innerHTML = _tourSteps.map((_, i) =>
       `<div class="tour-dot${i === _tourStep ? ' active' : ''}"></div>`
