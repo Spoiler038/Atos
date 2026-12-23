@@ -3069,7 +3069,7 @@ function renderTasks() {
     
     html += `<div class="card" style="margin-bottom:10px; padding: 0;">
       <!-- УРОВЕНЬ 1: ЛОШАДЬ -->
-      <div class="day-block ${isHorseOpen ? 'today-block' : ''}" style="border: none; border-bottom: 1px solid var(--border); border-radius: 16px 16px 0 0; cursor: pointer;" onclick="toggleHorse('${horseId}', this)">
+      <div class="day-block ${isHorseOpen ? 'today-block' : ''}" style="border: none; ${isHorseOpen ? 'border-bottom: 1px solid var(--border);' : ''} border-radius: 16px 16px 0 0; cursor: pointer;" onclick="toggleHorse('${horseId}', this)">
         <div class="day-title" style="margin: 0; font-size: 14px;">
           🐎 ${hName} <span class="badge">${totalTasks} задач</span>
         </div>
