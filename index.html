@@ -327,7 +327,7 @@
   position: fixed;
   top: 20px;
   left: 50%;
-  transform: translateX(-50%);
+  transform-origin: center center;
   background: var(--danger);
   color: #fff;
   padding: 12px 20px;
@@ -346,11 +346,18 @@
 .toast.success { background: var(--success); }
 
 @keyframes fadeInOut {
+  0%   { opacity: 0;    top: 10px; transform: translateX(-50%) scaleX(0.6); }
+  15%  { opacity: 0.92; top: 20px; transform: translateX(-50%) scaleX(1); }
+  85%  { opacity: 0.92; top: 20px; transform: translateX(-50%) scaleX(1); }
+  100% { opacity: 0;    top: 10px; transform: translateX(-50%) scaleX(0.6); }
+}
+	  
+/* @keyframes fadeInOut {
   0%   { opacity: 0; top: 10px; }
   15%  { opacity: 1; top: 20px; }
   85%  { opacity: 1; top: 20px; }
   100% { opacity: 0; top: 10px; }
-}
+} */
 
     .tabs-inline { display: flex; gap: 6px; margin-bottom: 10px; }
     .tabs-inline button {
@@ -3620,6 +3627,40 @@ bindSwipe($('#viewTasks'), () => {
   $$('#tasksPhaseTabs button').forEach(b => b.classList.toggle('active', b.dataset.phase === tasksPhase));
   renderTasks();
 });
+	// Свайпы в туре: влево → следующий шаг, вправо → предыдущий
+(function initTourSwipe() {
+  const card = document.getElementById('tourCard');
+  if (!card) return;
+
+  let x0 = null, y0 = null, t0 = 0;
+
+  card.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    t0 = Date.now();
+  }, { passive: true });
+
+  card.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    const dt = Date.now() - t0;
+    x0 = null;
+
+    if (dt > 600) return;                       // долгое касание — не свайп
+    if (Math.abs(dx) < 50) return;              // порог по X
+    if (Math.abs(dx) <= Math.abs(dy)) return;   // вертикальный свайп — игнор
+
+    if (dx < 0) {
+      // свайп влево → следующий шаг (если не последний)
+      if (_tourStep < _tourSteps.length - 1) tourNext();
+    } else {
+      // свайп вправо → предыдущий шаг (если не первый)
+      if (_tourStep > 0) tourPrev();
+    }
+  }, { passive: true });
+})();
   
 // === ДИАГНОСТИКА GAS И ЗАГРУЗКА ===
 async function testGasConnection() {
