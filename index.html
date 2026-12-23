@@ -1154,7 +1154,20 @@
             </label>
           </div>
           <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
-                    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
+			<div id="ownerReminderBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+  			<div style="display:flex; align-items:center; justify-content:space-between; padding:4px 0;">
+    		<span style="font-size:14px;">⏰ Напоминания о тренировках</span>
+   			<select id="reminderSelect" style="width:auto; min-width:140px; padding:6px 8px; font-size:13px;">
+  			<option value="0">Выкл</option>
+  			<option value="15">За 15 минут</option>
+  			<option value="30">За 30 минут</option>
+ 			 <option value="60">За 1 час</option>
+  			<option value="120">За 2 часа</option>
+			</select>
+  		</div>
+  	<div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам.</div>
+</div>
+            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
           </div>
         </div>
@@ -1639,6 +1652,40 @@ async function updatePushToggleState() {
 
   return _pushTogglePromise;
 }
+
+async function loadReminderSetting() {
+  const block = $('#ownerReminderBlock');
+  const sel = $('#reminderSelect');
+  if (!block || !sel) return;
+
+  if (!currentUser || currentUser.role !== 'owner') {
+    block.style.display = 'none';
+    return;
+  }
+  block.style.display = 'block';
+
+  // Неактивность селекта, если пуш выключен
+  const person = state.staff.find(s => s.id === currentUser.staffId);
+  const pushOn = person ? !!person.push_enabled : false;
+  sel.disabled = !pushOn;
+  sel.style.opacity = pushOn ? '1' : '0.5';
+
+  try {
+    const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
+    if (error || !data) return;
+    const m = Number(data.minutes) || 0;
+    const opts = Array.from(sel.options).map(o => o.value);
+    if (!opts.includes(String(m))) {
+      const opt = document.createElement('option');
+      opt.value = String(m);
+      opt.textContent = `За ${m} мин`;
+      sel.appendChild(opt);
+    }
+    sel.value = String(m);
+  } catch (e) {
+    console.warn('loadReminderSetting:', e);
+  }
+}
   
   // --- Показать версии GAS и SW в настройках ---
 async function updateVersionLabels() {
@@ -1793,6 +1840,13 @@ $('#pushToggle').addEventListener('change', async (e) => {
     pushSubscribed = wantOn; // для UI: тоггл отражает push_enabled
     writePushCache(currentUser.staffId, deviceId, wantOn);
     saveState();
+
+  // Синхронизировать неактивность селекта напоминаний
+  const sel = $('#reminderSelect');
+  if (sel) {
+    sel.disabled = !wantOn;
+    sel.style.opacity = wantOn ? '1' : '0.5';
+  }
 
     toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены (обновления будут приходить тихо)', true);
   } catch (err) {
@@ -2469,6 +2523,7 @@ function switchView(view) {
      if (view === 'settings') {
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
   updateVersionInfo();
+  loadReminderSetting();
 }
 }
 
@@ -3748,6 +3803,7 @@ if ('serviceWorker' in navigator) {
     const evt = u.searchParams.get('e');
     if (evt === 'lesson_deleted' || evt === 'lesson_changed') switchView('schedule');
     if (evt === 'task_done' || evt === 'task_assigned') switchView('tasks');
+	if (evt === 'lesson_reminder') switchView('schedule');
   } catch (e) {}
 });
 }
