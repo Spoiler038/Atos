@@ -3927,6 +3927,10 @@ function startTour() {
   if (!currentUser) return;
   _tourSteps = getTourSteps(currentUser.role);
   _tourStep = 0;
+  calMode = 'month';
+  calCursor = new Date();          // опционально — на текущий месяц
+	openWeekDay = null;
+	$$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'month'));
   goToView('schedule');   // переключит раздел + активную кнопку + каплю
   _showTourStep();
 }
