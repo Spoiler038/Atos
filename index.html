@@ -3089,7 +3089,7 @@ function renderTasks() {
                 const m = state.manipulations[t.phase].find(x => x.id === t.manipId) || { name: '—' };
                 const mine = t.staffId === currentUser.staffId;
                 return `<div class="manip ${t.done ? 'done' : ''}">
-                  <input type="checkbox" data-task="${t.id}" ${t.done ? 'checked' : ''} ${isStaff && !mine ? 'disabled' : ''} />
+                  <input type="checkbox" data-task="${t.id}" ${t.done ? 'checked' : ''} ${(isStaff && !mine) || (!t.staffId && !t.done) ? 'disabled' : ''} />
                   <span class="label">
                     ${m.name}
                     <div class="who">${staffName(t.staffId)}</div>
@@ -3113,11 +3113,27 @@ function renderTasks() {
   cb.addEventListener('change', (e) => {
     const task = state.tasks.find(x => x.id === e.target.dataset.task);
     if (!task) return;
-    task.done = e.target.checked;
-    if (task.done && !task.time) {
-      const now = new Date();
-      task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+    // Нельзя отметить выполнение без исполнителя
+    if (!task.staffId && !task.done) {
+      e.target.checked = false;
+      toast('Сначала назначьте исполнителя', false);
+      return;
     }
+
+    task.done = e.target.checked;
+
+    if (task.done) {
+      // при отметке — ставим время, если его нет
+      if (!task.time) {
+        const now = new Date();
+        task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+      }
+    } else {
+      // при снятии галочки — очищаем время выполнения
+      task.time = '';
+    }
+
     saveState();
     renderTasks();
 
@@ -3175,7 +3191,6 @@ function openAssignModal(taskId) {
   assigningTaskId = taskId;
   const listBox = $('#assignStaffList');
   listBox.innerHTML = state.staff
-    .filter(s => s.role !== 'owner')
     .map(s => `
       <button class="btn ghost block" style="text-align: left; justify-content: space-between; padding: 12px; border: 1px solid var(--border);" onclick="assignStaffToTask('${s.id}')">
         <span>${s.name}</span>
