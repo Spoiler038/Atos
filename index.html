@@ -1702,6 +1702,18 @@ async function loadReminderSetting() {
     console.warn('loadReminderSetting:', e);
   }
 }
+
+$('#reminderSelect').addEventListener('change', async (e) => {
+  if (!currentUser || currentUser.role !== 'owner') return;
+  const val = Number(e.target.value) || 0;
+  try {
+    const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes: val });
+    if (error) { toast('Ошибка: ' + error.message, false); return; }
+    toast(val > 0 ? `Напоминания: за ${val} мин` : 'Напоминания отключены', true);
+  } catch (err) {
+    toast('Ошибка: ' + (err.message || err), false);
+  }
+});	
   
   // --- Показать версии GAS и SW в настройках ---
 async function updateVersionLabels() {
