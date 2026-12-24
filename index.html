@@ -931,6 +931,60 @@
   background: var(--panel);
   color: var(--text);
 }
+
+/* ===== БАННЕР УСТАНОВКИ PWA ===== */
+.install-banner {
+  position: fixed;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 456px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  z-index: 999;                /* выше nav (100), ниже модалок (1000) и тоста (2000) */
+  display: none;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+}
+.install-banner.show { display: flex; }
+.install-banner .ib-text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.35;
+}
+.install-banner .ib-text small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.install-banner .ib-btn {
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  color: #fff8ec;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.install-banner .ib-close {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  padding: 4px 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 1;
+}	  
   </style>
 </head>
 <body>
@@ -974,6 +1028,16 @@
   <button id="tourNextBtn" class="tour-btn-primary" onclick="tourNext()">Далее</button>
 </div>
 </div>
+
+	 <!-- БАННЕР УСТАНОВКИ PWA -->
+  <div id="installBanner" class="install-banner">
+    <div class="ib-text">
+      <span id="installBannerText">Установить приложение на устройство?</span>
+      <small id="installBannerHint"></small>
+    </div>
+    <button id="installBannerBtn" class="ib-btn" onclick="installApp()">Установить</button>
+    <button class="ib-close" onclick="closeInstallBanner()" title="Закрыть">✕</button>
+  </div>
 
     <div id="loginScreen" style="display: none; max-width:480px;margin:0 auto;padding:10vh 16px 24px 16px;min-height:100vh;box-sizing:border-box;flex-direction:column;justify-content:flex-start;">
         <div style="text-align:center;margin-bottom:24px;">
@@ -2496,7 +2560,6 @@ function startApp() {
   requestAnimationFrame(() => {
     const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
     if (activeBtn) {
-      // Явно включаем классы, чтобы капля появилась
       activeBtn.classList.add('active', 'icon-active');
       moveNavBubble(activeBtn);
     }
@@ -2506,6 +2569,9 @@ function startApp() {
   if (currentUser && currentUser.role === 'owner') {
     loadReminderSetting().catch(e => console.warn('loadReminderSetting:', e));
   }
+
+  // 4. Предложить установку PWA (после входа, с задержкой — чтобы интерфейс отрисовался)
+  setTimeout(maybeShowInstallBanner, 1500);
 }
 
   function goToToday() {
@@ -4237,6 +4303,98 @@ function maybeStartTourForCurrentUser() {
     });
   });
 }
+
+/* ===== УСТАНОВКА PWA ===== */
+let _deferredInstallPrompt = null;
+
+function isIOSDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+}
+function isStandaloneMode() {
+  return (window.navigator.standalone === true) ||
+         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+
+// Android/Chrome/Edge — перехватываем beforeinstallprompt
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+  // Не показываем сразу — покажем после входа
+  if (currentUser) maybeShowInstallBanner();
+});
+
+window.addEventListener('appinstalled', () => {
+  _deferredInstallPrompt = null;
+  closeInstallBanner(true);
+});
+
+function maybeShowInstallBanner() {
+  if (!currentUser) return;                 // только после входа
+  if (isStandaloneMode()) return;           // уже установлено
+  if (isIOSDevice()) {
+    showInstallBanner('ios');
+  } else if (_deferredInstallPrompt) {
+    showInstallBanner('android');
+  }
+}
+
+function showInstallBanner(mode) {
+  const banner = $('#installBanner');
+  const text = $('#installBannerText');
+  const hint = $('#installBannerHint');
+  const btn = $('#installBannerBtn');
+  if (!banner) return;
+
+  // Не спамим: если закрыли менее 7 дней назад — не показываем
+  const dismissedAt = Number(localStorage.getItem('install_banner_dismissed_at') || 0);
+  if (Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000) return;
+
+  if (mode === 'ios') {
+    text.textContent = 'Установите приложение на iPhone';
+    hint.textContent = 'Нажмите «Поделиться» (квадрат со стрелкой), затем «На экран „Домой“». Так будут работать push-уведомления.';
+    btn.textContent = 'Как установить';
+    btn.onclick = () => {
+      toast('Поделиться → На экран «Домой»', true, 5000);
+      closeInstallBanner();
+    };
+  } else {
+    text.textContent = 'Установить приложение на устройство?';
+    hint.textContent = 'Быстрый доступ с экрана «Домой» и push-уведомления.';
+    btn.textContent = 'Установить';
+    btn.onclick = installApp;
+  }
+  banner.classList.add('show');
+}
+
+function closeInstallBanner(silent) {
+  const banner = $('#installBanner');
+  if (banner) banner.classList.remove('show');
+  if (!silent) {
+    localStorage.setItem('install_banner_dismissed_at', String(Date.now()));
+  }
+}
+
+async function installApp() {
+  if (_deferredInstallPrompt) {
+    _deferredInstallPrompt.prompt();
+    try {
+      const { outcome } = await _deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') closeInstallBanner(true);
+      else closeInstallBanner();
+    } catch (e) {
+      closeInstallBanner();
+    }
+    _deferredInstallPrompt = null;
+  } else {
+    if (isIOSDevice()) {
+      toast('Поделиться → На экран «Домой»', true, 5000);
+    } else {
+      toast('Меню браузера → «Установить приложение»', true, 4000);
+    }
+    closeInstallBanner();
+  }
+}
+	
 </script>
 </body>
 </html>
