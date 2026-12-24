@@ -1761,7 +1761,6 @@ document.addEventListener('click', async (e) => {
       const serverVersion = Number(data.version) || 1;
       const localVersion = Number(localStorage.getItem('horse_crm_app_ver') || 1);
       if (serverVersion > localVersion) {
-        // Есть новая версия — показываем модалку
         localStorage.setItem('horse_crm_app_ver', serverVersion);
         $('#appScreen').classList.add('app-blur');
         $('#loginScreen').classList.add('app-blur');
@@ -1773,6 +1772,9 @@ document.addEventListener('click', async (e) => {
     }
   } catch (e) {}
 
+  // Если модалка уже открыта (checkAppVersion показал раньше) — не говорим «актуальны»
+  if ($('#updateModal').classList.contains('show')) return;
+
   // 2. Проверяем SW-версию
   if ('serviceWorker' in navigator) {
     try {
@@ -1780,6 +1782,9 @@ document.addEventListener('click', async (e) => {
       for (let reg of regs) { await reg.update(); }
     } catch (e) {}
   }
+
+  // Ещё раз проверяем (вдруг onupdatefound успел показать модалку)
+  if ($('#updateModal').classList.contains('show')) return;
 
   // 3. Принудительно перечитываем версию SW из сети
   await updateVersionLabels();
