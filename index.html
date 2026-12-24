@@ -2482,11 +2482,11 @@ function startApp() {
   $$('#bottomNav .nav-btn').forEach(b => {
     b.style.display = views.includes(b.dataset.view) ? '' : 'none';
   });
-  
+
   // 1. Переключаем view (это покажет appScreen)
   const firstView = views[0];
   switchView(firstView);
-  
+
   // 2. Теперь, когда экран видим, ставим каплю на активную кнопку
   requestAnimationFrame(() => {
     const activeBtn = document.querySelector('#bottomNav .nav-btn.active');
@@ -2496,6 +2496,11 @@ function startApp() {
       moveNavBubble(activeBtn);
     }
   });
+
+  // 3. Фоном подтягиваем настройку напоминаний (только для владельца)
+  if (currentUser && currentUser.role === 'owner') {
+    loadReminderSetting().catch(e => console.warn('loadReminderSetting:', e));
+  }
 }
 
   function goToToday() {
