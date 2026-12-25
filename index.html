@@ -3200,7 +3200,6 @@ $('#deleteLessonCancel').addEventListener('click', () => {
   $('#lessonModal').classList.add('show'); // Возвращаем шторку тренировки
 });
 
-// Подтверждение удаления
 $('#deleteLessonConfirm').addEventListener('click', async () => {
   if (!editingLessonId) return;
 
@@ -3211,41 +3210,56 @@ $('#deleteLessonConfirm').addEventListener('click', async () => {
   const idToDelete = editingLessonId;
   const origText = btn.textContent;
 
-  // Блокируем обе кнопки
+  // Запоминаем тренера ДО удаления (после save_all тренировки в таблице не будет)
+  const lessonToDelete = state.lessons.find(l => l.id === idToDelete);
+  const trainerId = lessonToDelete ? lessonToDelete.trainerId : '';
+
   btn.classList.add('loading');
   btn.innerHTML = '<span class="hourglass">⏳</span> Удаление...';
   cancelBtn.disabled = true;
   cancelBtn.style.opacity = '0.5';
   cancelBtn.style.pointerEvents = 'none';
 
-  // Блюрим только фоновые экраны, НЕ модалку
   $('#appScreen').classList.add('app-blur');
   $('#loginScreen').classList.add('app-blur');
   $('#splashScreen').classList.add('app-blur');
 
-  try {
-    await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete });
-  } catch (e) {
-    console.warn('notify_lesson_deleted:', e);
-  }
-
+  // Удаляем из state
   state.lessons = state.lessons.filter(l => l.id !== idToDelete);
   state.tasks = state.tasks.filter(t => t.lessonId !== idToDelete);
   saveState();
 
+  // Сначала сохраняем на сервер, потом уведомляем
+  if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+  try {
+    await gasCallPost({
+      action: 'save_all',
+      state: {
+        staff: state.staff,
+        horses: state.horses,
+        manipulations: state.manipulations,
+        lessons: state.lessons,
+        tasks: state.tasks
+      }
+    }, 15000);
+  } catch (e) { console.warn('save_all before notify (delete):', e); }
+
+  try {
+    await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete, trainerId: trainerId });
+  } catch (e) {
+    console.warn('notify_lesson_deleted:', e);
+  }
+
   await new Promise(r => setTimeout(r, 400));
 
-  // Закрываем модалку только после завершения
   $('#deleteLessonModal').classList.remove('show');
   unlockScroll();
   editingLessonId = null;
 
-  // Убираем размытие
   $('#appScreen').classList.remove('app-blur');
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
 
-  // Разблокируем кнопки (на случай, если модалка ещё раз откроется)
   btn.classList.remove('loading');
   btn.textContent = origText;
   cancelBtn.disabled = false;
@@ -3371,60 +3385,77 @@ function renderTasks() {
 
   list.innerHTML = html;
 
-  // Обработчики чекбоксов
-    list.querySelectorAll('input[type=checkbox]').forEach(cb => {
-  cb.addEventListener('change', (e) => {
-    const task = state.tasks.find(x => x.id === e.target.dataset.task);
-    if (!task) return;
+    // Обработчики чекбоксов
+  list.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', (e) => {
+      const task = state.tasks.find(x => x.id === e.target.dataset.task);
+      if (!task) return;
 
-    // Нельзя отметить выполнение без исполнителя
-    if (!task.staffId && !task.done) {
-      e.target.checked = false;
-      toast('Сначала назначьте исполнителя', false);
-      return;
-    }
-
-    task.done = e.target.checked;
-
-    if (task.done) {
-      // при отметке — ставим время, если его нет
-      if (!task.time) {
-        const now = new Date();
-        task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+      // Нельзя отметить выполнение без исполнителя
+      if (!task.staffId && !task.done) {
+        e.target.checked = false;
+        toast('Сначала назначьте исполнителя', false);
+        return;
       }
-    } else {
-      // при снятии галочки — очищаем время выполнения
-      task.time = '';
-    }
 
-    saveState();
-    renderTasks();
+      task.done = e.target.checked;
 
-    const manip = state.manipulations[task.phase].find(x => x.id === task.manipId);
-    const lesson = state.lessons.find(l => l.id === task.lessonId);
-    const mName = manip ? manip.name : 'манипуляция';
-    const hName = horseName(lesson ? lesson.horseId : '');
-    const timeStr = task.time ? ` в ${task.time}` : '';
+      if (task.done) {
+        // при отметке — ставим время, если его нет
+        if (!task.time) {
+          const now = new Date();
+          task.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+        }
+      } else {
+        // при снятии галочки — очищаем время выполнения
+        task.time = '';
+      }
 
-    if (task.done) {
-      // Выполнение
-      gasCall({
-        action: 'send_push_to_owner',
-        title: '✅ Задача выполнена',
-        body: `${currentUser.name} выполнил: ${mName} (${hName})${timeStr}`
-      });
-    } else {
-      // Снятие отметки
-      gasCall({
-        action: 'send_push_to_owner',
-        title: '↩️ Отмена выполнения',
-        body: `${currentUser.name} снял отметку: ${mName} (${hName})`
-      });
-    }
+      saveState();
+      renderTasks();
+
+      const manip = state.manipulations[task.phase].find(x => x.id === task.manipId);
+      const lesson = state.lessons.find(l => l.id === task.lessonId);
+      const mName = manip ? manip.name : 'манипуляция';
+      const hName = horseName(lesson ? lesson.horseId : '');
+      const timeStr = task.time ? ` в ${task.time}` : '';
+      const wasDone = task.done;
+
+      // Сначала сохраняем на сервер, потом уведомляем владельца
+      // (иначе load_all у владельца вернёт старые tasks — без done/time)
+      (async () => {
+        if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+        try {
+          await gasCallPost({
+            action: 'save_all',
+            state: {
+              staff: state.staff,
+              horses: state.horses,
+              manipulations: state.manipulations,
+              lessons: state.lessons,
+              tasks: state.tasks
+            }
+          }, 15000);
+        } catch (err) { console.warn('save_all before notify (task):', err); }
+
+        if (wasDone) {
+          gasCall({
+            action: 'send_push_to_owner',
+            title: '✅ Задача выполнена',
+            body: `${currentUser.name} выполнил: ${mName} (${hName})${timeStr}`
+          });
+        } else {
+          gasCall({
+            action: 'send_push_to_owner',
+            title: '↩️ Отмена выполнения',
+            body: `${currentUser.name} снял отметку: ${mName} (${hName})`
+          });
+        }
+      })();
+    });
   });
-});
 }
-
+  
   function toggleHorse(horseId, el) {
   if (openHorses.has(horseId)) {
     openHorses.delete(horseId);
@@ -3479,19 +3510,16 @@ function assignStaffToTask(staffId) {
   const t = state.tasks.find(x => x.id === assigningTaskId);
   if (!t) return;
 
-  const prevStaffId = t.staffId; // запоминаем предыдущего исполнителя
+  const prevStaffId = t.staffId;
   t.staffId = staffId || null;
 
-  let autoAssignedTasks = []; // задачи, назначенные автоматически
-
-  // Если назначили сотрудника (не снимаем), и это первая манипуляция с исполнителем
+  let autoAssignedTasks = [];
   if (staffId) {
     const sameLessonTasks = state.tasks.filter(x =>
       x.lessonId === t.lessonId && x.phase === t.phase && x.id !== t.id
     );
     const hasAssigned = sameLessonTasks.some(x => x.staffId);
     if (!hasAssigned) {
-      // Ни у кого нет исполнителя — назначаем всем
       sameLessonTasks.forEach(x => {
         x.staffId = staffId;
         autoAssignedTasks.push(x);
@@ -3507,30 +3535,43 @@ function assignStaffToTask(staffId) {
     const lTime = lesson ? lesson.time : '';
     const timeStr = lTime ? ` в ${lTime}` : '';
 
-    if (autoAssignedTasks.length > 0) {
-      // Автоназначение нескольких задач — ОДИН пуш со списком
-      const allTasks = [t, ...autoAssignedTasks];
-      const manipNames = allTasks.map(x => {
-        const m = state.manipulations[x.phase].find(y => y.id === x.manipId);
-        return m ? m.name : 'манипуляция';
-      });
-      gasCall({
-        action: 'send_push_to_staff',
-        staffId: staffId,
-        title: '📋 Назначено несколько задач',
-        body: `Лошадь: ${hName}${timeStr}\nЗадачи: ${manipNames.join(', ')}`
-      });
-    } else {
-      // Ручное назначение одной задачи
-      const manip = state.manipulations[t.phase].find(x => x.id === t.manipId);
-      const mName = manip ? manip.name : 'манипуляция';
-      gasCall({
-        action: 'send_push_to_staff',
-        staffId: staffId,
-        title: '📋 Новая задача',
-        body: `Вам назначено: ${mName} (${hName})${timeStr}`
-      });
-    }
+    // Сначала сохраняем на сервер, потом уведомляем (иначе load_all у получателя вернёт старые tasks)
+    (async () => {
+      if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+      try {
+        await gasCallPost({
+          action: 'save_all',
+          state: {
+            staff: state.staff, horses: state.horses,
+            manipulations: state.manipulations,
+            lessons: state.lessons, tasks: state.tasks
+          }
+        }, 15000);
+      } catch (e) { console.warn('save_all before notify (assign):', e); }
+
+      if (autoAssignedTasks.length > 0) {
+        const allTasks = [t, ...autoAssignedTasks];
+        const manipNames = allTasks.map(x => {
+          const m = state.manipulations[x.phase].find(y => y.id === x.manipId);
+          return m ? m.name : 'манипуляция';
+        });
+        gasCall({
+          action: 'send_push_to_staff',
+          staffId: staffId,
+          title: '📋 Назначено несколько задач',
+          body: `Лошадь: ${hName}${timeStr}\nЗадачи: ${manipNames.join(', ')}`
+        });
+      } else {
+        const manip = state.manipulations[t.phase].find(x => x.id === t.manipId);
+        const mName = manip ? manip.name : 'манипуляция';
+        gasCall({
+          action: 'send_push_to_staff',
+          staffId: staffId,
+          title: '📋 Новая задача',
+          body: `Вам назначено: ${mName} (${hName})${timeStr}`
+        });
+      }
+    })();
   }
 
   renderTasks();
