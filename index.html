@@ -1839,20 +1839,19 @@ document.addEventListener('click', async (e) => {
   // Если модалка уже открыта (checkAppVersion показал раньше) — не говорим «актуальны»
   if ($('#updateModal').classList.contains('show')) return;
 
-    // 2. Проверяем SW-версию
-  let swInstalling = false;
+      // 2. Проверяем SW-версию
   if ('serviceWorker' in navigator) {
     try {
       const regs = await navigator.serviceWorker.getRegistrations();
-      for (let reg of regs) {
-        await reg.update();
-        if (reg.installing || reg.waiting) swInstalling = true;
-      }
+      for (let reg of regs) { await reg.update(); }
     } catch (e) {}
   }
 
-  // Если новый SW устанавливается/ждёт — не говорим «актуальны» (onupdatefound покажет модалку)
-  if (swInstalling || $('#updateModal').classList.contains('show')) return;
+  // Ждём немного: onupdatefound / statechange может показать модалку
+  await new Promise(r => setTimeout(r, 1200));
+
+  // Если модалка показана (или SW ещё устанавливается) — не говорим «актуальны»
+  if ($('#updateModal').classList.contains('show')) return;
 
   await updateVersionLabels();
   toast('Версии актуальны', true);
