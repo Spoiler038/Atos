@@ -1317,7 +1317,7 @@
     <!-- МОДАЛКА ВВОДА ПАРОЛЯ -->
   <div class="overlay center-modal" id="passwordModal">
     <div class="sheet">
-      <h3>Вход в систему</h3>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">   <h3 id="passwordModalTitle" style="margin:0;">Вход в систему</h3>   <button id="forgotPassBtn" onclick="requestPasswordReset()" style="background:transparent; border:none; color:var(--muted); font-size:12px; cursor:pointer; display:flex; align-items:center; gap:4px; padding:2px 4px;">Забыл 🔑</button> </div>
       <div class="field">
         <label id="passLoginName">Сотрудник</label>
         <input type="password" id="loginPassword" placeholder="Введите пароль" style="letter-spacing: 2px;" />
@@ -2388,24 +2388,24 @@ $('#loginBtn').addEventListener('click', () => {
   $('#passLoginName').textContent = person.name;
   $('#loginPassword').value = '';
 
-  // Проверяем: если пароль короткий (4-значный код), значит это сброс
+    const forgotBtn = $('#forgotPassBtn');
+  if (forgotBtn) forgotBtn.style.display = 'none';
+
   if (person.password_hash && person.password_hash.length < 10) {
-    $('#passwordModal').querySelector('h3').textContent = 'Сброс пароля';
+    $('#passwordModalTitle').textContent = 'Сброс пароля';
     $('#passSubmitBtn').textContent = 'Подтвердить';
-    // Показываем подсказку
     $('#loginPassword').placeholder = 'Введите код от Владельца';
-  } 
-  // Если пароля нет вообще (новый сотрудник) — предлагаем создать
+  }
   else if (!person.password_hash) {
-    $('#passwordModal').querySelector('h3').textContent = 'Создайте пароль';
+    $('#passwordModalTitle').textContent = 'Создайте пароль';
     $('#passSubmitBtn').textContent = 'Сохранить';
     $('#loginPassword').placeholder = 'Придумайте пароль (мин. 4 символа)';
   }
-  // Обычный вход
   else {
-    $('#passwordModal').querySelector('h3').textContent = 'Вход в систему';
+    $('#passwordModalTitle').textContent = 'Вход в систему';
     $('#passSubmitBtn').textContent = 'Войти';
     $('#loginPassword').placeholder = 'Введите пароль';
+    if (forgotBtn) forgotBtn.style.display = 'flex';
   }
 
   $('#passwordModal').classList.add('show');
@@ -2462,7 +2462,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     person.password_hash = '';
     saveState();
     renderAdmin();
-    $('#passwordModal').querySelector('h3').textContent = 'Создайте пароль';
+    $('#passwordModalTitle').textContent = 'Создайте пароль';
     btn.textContent = 'Сохранить';
     $('#loginPassword').value = '';
     $('#loginPassword').placeholder = 'Придумайте пароль (мин. 4 символа)';
