@@ -2403,7 +2403,7 @@ $('#loginBtn').addEventListener('click', () => {
   if (person.password_hash && person.password_hash.length < 10) {
     $('#passwordModalTitle').textContent = 'Сброс пароля';
     $('#passSubmitBtn').textContent = 'Подтвердить';
-    $('#loginPassword').placeholder = 'Введите код от Владельца';
+    $('#loginPassword').placeholder = 'Введите код сброса пароля';
   }
   else if (!person.password_hash) {
     $('#passwordModalTitle').textContent = 'Создайте пароль';
