@@ -3116,14 +3116,24 @@ $('#lessonSave').addEventListener('click', async () => {
   }
 
   // ---- СОХРАНЕНИЕ ----
-  if (editingLessonId) {
+   if (editingLessonId) {
     const l = state.lessons.find(x => x.id === editingLessonId);
     if (!l) return;
-    const changed = (l.date !== date || l.time !== time || l.horseId !== horseId || l.trainerId !== trainerId);
+    const changed = (
+      l.date !== date || l.time !== time ||
+      l.horseId !== horseId || l.trainerId !== trainerId ||
+      l.student !== student || l.duration !== duration
+    );
     Object.assign(l, { date, time, horseId, trainerId, student, duration });
     saveState();
     if (changed) {
-      gasCall({ action: 'notify_lesson_changed', lessonId: editingLessonId });
+      const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+      gasCall({
+        action: 'notify_lesson_changed',
+        lessonId: editingLessonId,
+        trainerId: trainerId,   // ← новый тренер (на сервере save_all мог ещё не записаться)
+        body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+      });
     }
   } else {
     const newId = uid('l');
