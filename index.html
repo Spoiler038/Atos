@@ -3088,137 +3088,105 @@ function initCustomSelect(triggerId, optionsId, hiddenSelectId, textId) {
 const updateHorseSelect = initCustomSelect('customHorseSelect', 'customHorseOptions', 'lessonHorse', 'customHorseText');
 const updateTrainerSelect = initCustomSelect('customTrainerSelect', 'customTrainerOptions', 'lessonTrainer', 'customTrainerText');
 
-$('#lessonSave').addEventListener('click', async () => {
-  const date = $('#lessonDate').value;
-  const time = $('#lessonTime').value;
-  const horseId = $('#lessonHorse').value;
-  const trainerId = $('#lessonTrainer').value;
-  const student = $('#lessonStudent').value.trim();
-  const duration = Number($('#lessonDuration').value) || 60;
 
-  if (!date || !time || !horseId || !trainerId) {
-    return toast('Заполните все обязательные поля', false);
-  }
+    // ---- СОХРАНЕНИЕ ----
+  $('#lessonSave').addEventListener('click', async () => {
+    const date = $('#lessonDate').value;
+    const time = $('#lessonTime').value;
+    const horseId = $('#lessonHorse').value;
+    const trainerId = $('#lessonTrainer').value;
+    const student = $('#lessonStudent').value.trim();
+    const duration = Number($('#lessonDuration').value) || 60;
 
-  // Проверка конфликта (как у вас)
-  const startMinutes = parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]);
-  const endMinutes = startMinutes + duration;
-  const conflict = state.lessons.find(l => {
-    if (editingLessonId && l.id === editingLessonId) return false;
-    if (l.date !== date || l.horseId !== horseId) return false;
-    const lStart = parseInt(l.time.split(':')[0]) * 60 + parseInt(l.time.split(':')[1]);
-    const lEnd = lStart + (l.duration || 60);
-    return (startMinutes < lEnd && endMinutes > lStart);
-  });
-  if (conflict) {
-    const hName = horseName(horseId);
-    return toast(`Конфликт: ${hName} уже занята в ${conflict.time}`, false);
-  }
-
-  // ---- СОХРАНЕНИЕ ----
-    $('#lessonSave').addEventListener('click', async () => {
-  const date = $('#lessonDate').value;
-  const time = $('#lessonTime').value;
-  const horseId = $('#lessonHorse').value;
-  const trainerId = $('#lessonTrainer').value;
-  const student = $('#lessonStudent').value.trim();
-  const duration = Number($('#lessonDuration').value) || 60;
-
-  if (!date || !time || !horseId || !trainerId) {
-    return toast('Заполните все обязательные поля', false);
-  }
-
-  // Проверка конфликта
-  const startMinutes = parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]);
-  const endMinutes = startMinutes + duration;
-  const conflict = state.lessons.find(l => {
-    if (editingLessonId && l.id === editingLessonId) return false;
-    if (l.date !== date || l.horseId !== horseId) return false;
-    const lStart = parseInt(l.time.split(':')[0]) * 60 + parseInt(l.time.split(':')[1]);
-    const lEnd = lStart + (l.duration || 60);
-    return (startMinutes < lEnd && endMinutes > lStart);
-  });
-  if (conflict) {
-    const hName = horseName(horseId);
-    return toast(`Конфликт: ${hName} уже занята в ${conflict.time}`, false);
-  }
-
-  // ---- СОХРАНЕНИЕ ----
-  if (editingLessonId) {
-    // Редактирование
-    const l = state.lessons.find(x => x.id === editingLessonId);
-    if (!l) return;
-
-    const changed = (
-      l.date !== date || l.time !== time ||
-      l.horseId !== horseId || l.trainerId !== trainerId ||
-      l.student !== student || l.duration !== duration
-    );
-    Object.assign(l, { date, time, horseId, trainerId, student, duration });
-    saveState();
-
-    if (changed) {
-      // Сначала сохраняем на сервер (чтобы load_all у получателя вернул новые данные), потом уведомляем
-      if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
-      try {
-        await gasCallPost({
-          action: 'save_all',
-          state: {
-            staff: state.staff,
-            horses: state.horses,
-            manipulations: state.manipulations,
-            lessons: state.lessons,
-            tasks: state.tasks
-          }
-        }, 15000);
-      } catch (e) { console.warn('save_all before notify:', e); }
-
-      const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
-      gasCall({
-        action: 'notify_lesson_changed',
-        lessonId: editingLessonId,
-        trainerId: trainerId,
-        body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
-      });
+    if (!date || !time || !horseId || !trainerId) {
+      return toast('Заполните все обязательные поля', false);
     }
-  } else {
-    // Создание новой тренировки
-    const newId = uid('l');
-    state.lessons.push({ id: newId, date, time, horseId, trainerId, student, duration });
-    ['pre', 'post'].forEach(phase => {
-      state.manipulations[phase].forEach(m => {
-        state.tasks.push({
-          id: uid('t'), lessonId: newId, phase, manipId: m.id,
-          staffId: null, done: false, time: ''
+
+    const startMinutes = parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]);
+    const endMinutes = startMinutes + duration;
+    const conflict = state.lessons.find(l => {
+      if (editingLessonId && l.id === editingLessonId) return false;
+      if (l.date !== date || l.horseId !== horseId) return false;
+      const lStart = parseInt(l.time.split(':')[0]) * 60 + parseInt(l.time.split(':')[1]);
+      const lEnd = lStart + (l.duration || 60);
+      return (startMinutes < lEnd && endMinutes > lStart);
+    });
+    if (conflict) {
+      const hName = horseName(horseId);
+      return toast(`Конфликт: ${hName} уже занята в ${conflict.time}`, false);
+    }
+
+    if (editingLessonId) {
+      const l = state.lessons.find(x => x.id === editingLessonId);
+      if (!l) return;
+
+      const changed = (
+        l.date !== date || l.time !== time ||
+        l.horseId !== horseId || l.trainerId !== trainerId ||
+        l.student !== student || l.duration !== duration
+      );
+      Object.assign(l, { date, time, horseId, trainerId, student, duration });
+      saveState();
+
+      if (changed) {
+        if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+        try {
+          await gasCallPost({
+            action: 'save_all',
+            state: {
+              staff: state.staff,
+              horses: state.horses,
+              manipulations: state.manipulations,
+              lessons: state.lessons,
+              tasks: state.tasks
+            }
+          }, 15000);
+        } catch (e) { console.warn('save_all before notify:', e); }
+
+        const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+        gasCall({
+          action: 'notify_lesson_changed',
+          lessonId: editingLessonId,
+          trainerId: trainerId,
+          body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+        });
+      }
+    } else {
+      const newId = uid('l');
+      state.lessons.push({ id: newId, date, time, horseId, trainerId, student, duration });
+      ['pre', 'post'].forEach(phase => {
+        state.manipulations[phase].forEach(m => {
+          state.tasks.push({
+            id: uid('t'), lessonId: newId, phase, manipId: m.id,
+            staffId: null, done: false, time: ''
+          });
         });
       });
-    });
-    saveState();
+      saveState();
 
-    const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
+      const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
 
-    if (trainerId && trainerId !== currentUser.staffId) {
+      if (trainerId && trainerId !== currentUser.staffId) {
+        gasCall({
+          action: 'send_push_to_staff',
+          staffId: trainerId,
+          title: '📅 Новая тренировка',
+          body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+        });
+      }
+
       gasCall({
-        action: 'send_push_to_staff',
-        staffId: trainerId,
-        title: '📅 Новая тренировка',
-        body: `${dateStr} в ${time} — ${horseName(horseId)}${student ? ' · ' + student : ''}`
+        action: 'notify_lesson_created',
+        lessonId: newId,
+        body: `${dateStr} в ${time} — ${horseName(horseId)}`
       });
     }
 
-    // Уведомляем других владельцев
-    gasCall({
-      action: 'notify_lesson_created',
-      lessonId: newId,
-      body: `${dateStr} в ${time} — ${horseName(horseId)}`
-    });
-  }
-
-  closeLessonModal();
-  toast(editingLessonId ? 'Тренировка обновлена' : 'Тренировка добавлена', true);
-  renderCalendar();
-});
-
+    closeLessonModal();
+    toast(editingLessonId ? 'Тренировка обновлена' : 'Тренировка добавлена', true);
+    renderCalendar();
+  });
+  
 $('#lessonDelete').addEventListener('click', () => {
   if (!editingLessonId) return;
   // Закрываем модалку редактирования и открываем модалку подтверждения
