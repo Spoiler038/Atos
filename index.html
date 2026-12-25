@@ -1812,6 +1812,12 @@ async function refreshPasswordResets() {
       window._passwordResetsToastShown = true;
       toast(`⚠️ Есть запросы на сброс пароля: ${set.size}`, false);
     }
+	    if (view === 'admin') {
+    renderAdmin();
+    if (currentUser && currentUser.role === 'owner') {
+      refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
+    }
+  }
   } catch (e) {
     console.warn('refreshPasswordResets:', e);
   }
@@ -3860,6 +3866,9 @@ function resetStaffPassword(staffId) {
   lockScroll();
   
   renderAdmin();
+gasCall({ action: 'resolve_password_reset', staffId }).catch(e => console.warn('resolve_password_reset:', e));
+if (window._passwordResets) window._passwordResets.delete(String(staffId));
+renderAdmin();	
 }
 
 // Копирование кода по клику на цифры
