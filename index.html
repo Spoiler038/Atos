@@ -2320,6 +2320,8 @@ async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
 
+    // снять device_id с других сотрудников (кто был привязан к этому устройству)
+  state.staff.forEach(s => { if (s.id !== staffId && String(s.device_id) === String(deviceId)) s.device_id = ''; });
   person.device_id = deviceId;
   pushSubscribed = null;
 
@@ -2543,7 +2545,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
 
   if (userToLogout) {
     const person = state.staff.find(s => s.id === userToLogout.staffId);
-    if (person) person.device_id = '';
+    state.staff.forEach(s => { if (String(s.device_id) === String(deviceId)) s.device_id = ''; });
   }
 
   // 2. Анимация выхода: блюр 1с + затемнение 0.4с на #appScreen
@@ -4037,19 +4039,8 @@ if ('serviceWorker' in navigator) {
     return;
   }
 
-  // Для событий тренировок — всегда тянем load_all (версия в пуше может быть старой)
-  const forceReload = (msg.event === 'lesson_changed' || msg.event === 'lesson_deleted');
-
-  let needReload = forceReload;
-  if (!needReload) {
-    try {
-      const { data: ver } = await gasCall({ action: 'get_version' }, 8000);
-      const meta = readMeta();
-      const cloudV = Number(ver && ver.version) || 0;
-      const localV = Number(meta.version) || 0;
-      needReload = cloudV > localV;
-    } catch (e) {}
-  }
+    // Всегда тянем load_all (пуши — только при изменениях/событиях; версия может быть ещё старой)
+  const needReload = true;
 
   if (needReload) {
     try {
@@ -4087,9 +4078,12 @@ if ('serviceWorker' in navigator) {
   try {
     const u = new URL(url, location.origin);
     const evt = u.searchParams.get('e');
-    if (evt === 'lesson_deleted' || evt === 'lesson_changed') switchView('schedule');
-    if (evt === 'task_done' || evt === 'task_assigned') switchView('tasks');
-        if (evt === 'lesson_reminder') switchView('schedule');
+    if (evt === 'lesson_deleted' || evt === 'lesson_changed' || evt === 'lesson_created' || evt === 'lesson_reminder') {
+      switchView('schedule');
+    }
+    if (evt === 'task_done' || evt === 'task_assigned') {
+      switchView('tasks');
+    }
   } catch (e) {}
 });
 }
