@@ -1329,6 +1329,21 @@
     </div>
   </div>
 
+	<!-- МОДАЛКА КОНТРОЛЬНОГО СЛОВА (recovery) -->
+<div class="overlay center-modal" id="recoveryModal">
+  <div class="sheet">
+    <h3 id="recoveryModalTitle" style="margin-bottom: 12px;">Контрольное слово</h3>
+    <div class="field" id="recoveryModalDesc" style="font-size: 13px; color: var(--muted); margin-bottom: 12px;"></div>
+    <div class="field">
+      <input type="password" id="recoveryPhraseInput" placeholder="Введите контрольное слово" autocomplete="off" />
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="recoveryCancelBtn">Отмена</button>
+      <button class="btn" id="recoverySubmitBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
     <!-- МОДАЛКА ВЫХОДА -->
   <div class="overlay" id="logoutModal">
     <div class="sheet">
@@ -3612,14 +3627,20 @@ $('#deleteEntityConfirm').addEventListener('click', async () => {
 });
   
 function renderAdmin() {
-      $('#staffAdminList').innerHTML = state.staff.map(s => `
+  $('#staffAdminList').innerHTML = state.staff.map(s => {
+    const pending = window._passwordResets && window._passwordResets.has(String(s.id));
+    const isOwner = s.role === 'owner';
+    const actionBtn = isOwner
+      ? `<button class="btn small ghost" onclick="openRecoveryModal('set')" style="font-size:10px; padding: 2px 6px;">🔑 Слово</button>`
+      : `<button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;${pending ? ' color:#fbbf24; border-color:#b45309;' : ''}">${pending ? '⚠️ Сброс' : 'Сброс 🔐'}</button>`;
+    return `
     <div class="staff-row">
       <span class="name">${s.name}</span>
-      <button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;">Сброс 🔐</button>
+      ${actionBtn}
       <button class="badge" data-role-staff="${s.id}" style="min-width: 80px; text-align: center;">${ROLES[s.role] ? ROLES[s.role].title : s.role}</button>
       <button class="btn small ghost" data-del-staff="${s.id}">✕</button>
-    </div>
-  `).join('') || '<div class="empty">Нет сотрудников</div>';
+    </div>`;
+  }).join('') || '<div class="empty">Нет сотрудников</div>';
 
   $('#horseAdminList').innerHTML = state.horses.map(h => `
     <div class="list-item">
@@ -3642,14 +3663,13 @@ function renderAdmin() {
     s.role = order[(order.indexOf(s.role) + 1) % order.length];
     saveState(); renderAdmin();
   });
-  
-    // Удаление сотрудника
+
+  // Удаление сотрудника
   $$('[data-del-staff]').forEach(b => b.onclick = () => {
     const staffId = b.dataset.delStaff;
     const person = state.staff.find(x => x.id === staffId);
     if (!person) return;
 
-    // Проверяем, есть ли у него тренировки/задачи
     const hasLessons = state.lessons.some(l => l.trainerId === staffId);
     const hasTasks = state.tasks.some(t => t.staffId === staffId);
     let warn = '';
@@ -3660,16 +3680,10 @@ function renderAdmin() {
       '⚠️ Удалить сотрудника?',
       `Удалить сотрудника «${person.name}»? Его подписки на уведомления будут удалены.${warn}`,
       async () => {
-        // 1. Удалить все подписки сотрудника на бэкенде (по staffId)
         gasCall({ action: 'delete_push_sub', staffId })
           .catch(e => console.warn('delete_push_sub:', e));
-
-        // 2. Освободить его задачи (staffId = null)
         state.tasks.forEach(t => { if (t.staffId === staffId) t.staffId = null; });
-
-        // 3. Удалить сотрудника
         state.staff = state.staff.filter(x => x.id !== staffId);
-
         saveState();
         renderAdmin();
       }
@@ -3681,10 +3695,8 @@ function renderAdmin() {
     const horseId = b.dataset.delHorse;
     const horse = state.horses.find(x => x.id === horseId);
     if (!horse) return;
-
     const hasLessons = state.lessons.some(l => l.horseId === horseId);
     const warn = hasLessons ? ' Тренировки с этой лошадью останутся (с пометкой «—»).' : '';
-
     openDeleteConfirm(
       '⚠️ Удалить лошадь?',
       `Удалить лошадь «${horse.name}»?${warn}`,
@@ -3696,24 +3708,19 @@ function renderAdmin() {
     );
   });
 
-  // Удаление манипуляции (каскадно удаляем задачи по ней)
+  // Удаление манипуляции
   $$('[data-del-manip]').forEach(b => b.onclick = () => {
     const manipId = b.dataset.delManip;
     const phase = manipPhase;
     const manip = state.manipulations[phase].find(x => x.id === manipId);
     if (!manip) return;
-
     const tasksCount = state.tasks.filter(t => t.manipId === manipId && t.phase === phase).length;
-    const warn = tasksCount
-      ? ` Задачи по этой манипуляции (${tasksCount} шт.) будут удалены из чек-листов.`
-      : '';
-
+    const warn = tasksCount ? ` Задачи по этой манипуляции (${tasksCount} шт.) будут удалены из чек-листов.` : '';
     openDeleteConfirm(
       '⚠️ Удалить манипуляцию?',
       `Удалить манипуляцию «${manip.name}»?${warn}`,
       async () => {
         state.manipulations[phase] = state.manipulations[phase].filter(x => x.id !== manipId);
-        // Каскадно удалить задачи по этой манипуляции
         state.tasks = state.tasks.filter(t => !(t.manipId === manipId && t.phase === phase));
         saveState();
         renderAdmin();
@@ -3724,6 +3731,114 @@ function renderAdmin() {
   
 let currentResetCode = ''; // Переменная для хранения кода
 
+
+
+/* ===== Модалка контрольного слова (recovery) ===== */
+let _recoveryMode = 'set'; // 'set' — задать (админка); 'reset' — сброс владельца (Забыл)
+
+function openRecoveryModal(mode) {
+  _recoveryMode = mode || 'set';
+  const modal = $('#recoveryModal');
+  const title = $('#recoveryModalTitle');
+  const desc = $('#recoveryModalDesc');
+  const input = $('#recoveryPhraseInput');
+  const submit = $('#recoverySubmitBtn');
+  if (!modal) return;
+
+  input.value = '';
+  if (_recoveryMode === 'set') {
+    title.textContent = 'Контрольное слово';
+    desc.textContent = 'Задайте контрольное слово (минимум 4 символа). Оно понадобится, если владелец забудет пароль.';
+    submit.textContent = 'Сохранить';
+  } else {
+    title.textContent = 'Сброс пароля владельца';
+    desc.textContent = 'Введите контрольное слово. Будет выполнен сброс пароля и выход со всех устройств владельца (включая текущее). После сброса войдите заново с новым паролем.';
+    submit.textContent = 'Сбросить';
+  }
+
+  modal.classList.add('show');
+  lockScroll();
+  setTimeout(() => input.focus(), 100);
+}
+
+function closeRecoveryModal() {
+  const modal = $('#recoveryModal');
+  if (modal) modal.classList.remove('show');
+  unlockScroll();
+  _recoveryMode = 'set';
+}
+
+$('#recoveryCancelBtn').addEventListener('click', closeRecoveryModal);
+
+$('#recoverySubmitBtn').addEventListener('click', async () => {
+  const phrase = String($('#recoveryPhraseInput').value).trim();
+  if (phrase.length < 4) { toast('Минимум 4 символа', false); return; }
+
+  if (_recoveryMode === 'set') {
+    // задать/сменить контрольное слово (владелец)
+    try {
+      const { data, error } = await gasCall({ action: 'save_recovery_hash', phrase });
+      if (error || (data && data.error)) { toast('Ошибка: ' + ((error && error.message) || (data && data.error)), false); return; }
+      closeRecoveryModal();
+      toast('Контрольное слово сохранено', true);
+    } catch (e) {
+      toast('Ошибка: ' + (e.message || e), false);
+    }
+    return;
+  }
+
+  // _recoveryMode === 'reset' — сброс владельца (Забыл)
+  const staffId = loginAttemptId;
+  if (!staffId) return;
+  try {
+    const { data, error } = await gasCall({ action: 'request_owner_reset', staffId, phrase });
+    if (error || (data && data.error)) { toast('Ошибка: ' + ((error && error.message) || (data && data.error)), false); return; }
+    closeRecoveryModal();
+    toast('Пароль сброшен. Войдите заново с новым паролем', true);
+    localStorage.removeItem('horse_crm_jwt');
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY_META);
+    setTimeout(() => location.reload(), 800);
+  } catch (e) {
+    toast('Ошибка: ' + (e.message || e), false);
+  }
+});
+
+// Enter в поле — отправить
+$('#recoveryPhraseInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('#recoverySubmitBtn').click();
+});
+	
+async function requestPasswordReset() {
+  const staffId = loginAttemptId;
+  if (!staffId) return;
+  const person = state.staff.find(s => s.id === staffId);
+  if (!person) return;
+
+  if (person.role === 'owner') {
+    openRecoveryModal('reset');
+    return;
+  }
+
+  // Сотрудник (не-владелец) — запрос владельцам
+  const btn = $('#forgotPassBtn');
+  if (btn && btn.disabled) return;
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+  try {
+    const { data, error } = await gasCall({ action: 'request_password_reset', staffId, device_id: deviceId });
+    if (error) { toast('Ошибка: ' + error.message, false); if (btn) { btn.disabled = false; btn.style.opacity = ''; } return; }
+    if (data && data.throttled) toast('Запрос уже отправлен, подождите', true);
+    else toast('Запрос отправлен владельцу', true);
+    if (btn) {
+      btn.textContent = '✓ Отправлено';
+      setTimeout(() => { btn.disabled = false; btn.style.opacity = ''; btn.textContent = 'Забыл 🔑'; }, 60000);
+    }
+  } catch (e) {
+    toast('Ошибка: ' + (e.message || e), false);
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+  }
+}
+	
 function resetStaffPassword(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
@@ -3939,6 +4054,24 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (event) => {
   const msg = event.data || {};
   if (msg.type !== 'PUSH_RECEIVED') return;
+	
+  // Принудительный выход (сброс пароля владельца) — очистить и выйти
+  if (msg.event === 'force_logout') {
+    try {
+      localStorage.removeItem('horse_crm_jwt');
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(KEY_META);
+      localStorage.removeItem('horse_crm_push_cache');
+    } catch (e) {}
+    currentUser = null;
+    pushSubscribed = null;
+    selectedStaffId = null;
+    $('#appScreen').style.display = 'none';
+    $('#loginScreen').style.display = 'flex';
+    renderLogin();
+    toast('Сеанс завершён. Войдите заново', false);
+    return;
+  }  
 
   // Для событий тренировок — всегда тянем load_all (версия в пуше может быть старой)
   const forceReload = (msg.event === 'lesson_changed' || msg.event === 'lesson_deleted');
