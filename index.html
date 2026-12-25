@@ -2303,7 +2303,6 @@ function loginAs(staffId) {
   $('#appScreen').style.display = 'flex';
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
 
-    // Мгновенно ставим тоггл из кеша или из push_enabled
   const cached = getPushCache(staffId, deviceId);
   const initial = cached !== null ? cached : !!person.push_enabled;
   pushSubscribed = initial;
@@ -2311,8 +2310,23 @@ function loginAs(staffId) {
   if (toggle) toggle.checked = initial;
 
   startApp();
-  // Фоном сверяемся с GAS — обновит кеш и тоггл, если разошлось
   updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+
+  // Автовход: если токена нет — получаем (иначе все защищённые экшены = «Требуется авторизация»)
+  const existingJwt = localStorage.getItem('horse_crm_jwt');
+  if (!existingJwt || existingJwt === 'null' || existingJwt === 'undefined') {
+    gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
+      if (!error && data && data.token) {
+        localStorage.setItem('horse_crm_jwt', data.token);
+        // подписка (если нужно) — опционально
+        if (person.push_enabled && 'serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
+          subscribeToPush().catch(e => console.warn('subscribeToPush on loginAs:', e));
+        }
+      } else {
+        console.warn('generate_token (loginAs):', error);
+      }
+    }).catch(e => console.warn('token error (loginAs):', e));
+  }
 }
 
 // Функция завершения входа (привязка устройства и сохранение)
