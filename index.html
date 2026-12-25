@@ -1839,18 +1839,21 @@ document.addEventListener('click', async (e) => {
   // Если модалка уже открыта (checkAppVersion показал раньше) — не говорим «актуальны»
   if ($('#updateModal').classList.contains('show')) return;
 
-  // 2. Проверяем SW-версию
+    // 2. Проверяем SW-версию
+  let swInstalling = false;
   if ('serviceWorker' in navigator) {
     try {
       const regs = await navigator.serviceWorker.getRegistrations();
-      for (let reg of regs) { await reg.update(); }
+      for (let reg of regs) {
+        await reg.update();
+        if (reg.installing || reg.waiting) swInstalling = true;
+      }
     } catch (e) {}
   }
 
-  // Ещё раз проверяем (вдруг onupdatefound успел показать модалку)
-  if ($('#updateModal').classList.contains('show')) return;
+  // Если новый SW устанавливается/ждёт — не говорим «актуальны» (onupdatefound покажет модалку)
+  if (swInstalling || $('#updateModal').classList.contains('show')) return;
 
-  // 3. Принудительно перечитываем версию SW из сети
   await updateVersionLabels();
   toast('Версии актуальны', true);
 });
