@@ -1585,18 +1585,17 @@ async function checkAppVersion() {
         
         // Кнопка «Обновить» — чистит кеш и перезагружает
         $('#updateConfirmBtn').onclick = async () => {
-          localStorage.removeItem(KEY);
-          localStorage.removeItem(KEY_META);
-          if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            for (let reg of regs) { await reg.update(); }
-          }
-          // Обновить push-подписку перед reload, чтобы endpoint не протух
-          if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
-          try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
-          }
-          window.location.reload();
-        };
+  // НЕ удаляем KEY (state) — device_id останется в кеше → автовход сохранится
+  localStorage.removeItem(KEY_META);
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    for (let reg of regs) { await reg.update(); }
+  }
+  if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
+    try { await subscribeToPush(); } catch (e) { console.warn('subscribeToPush before reload:', e); }
+  }
+  window.location.reload();
+};
         
         // Кнопка «Позже» — просто закрывает модалку (обновление при следующем открытии)
         $('#updateCancelBtn').onclick = () => {
