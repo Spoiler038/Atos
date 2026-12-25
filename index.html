@@ -1237,13 +1237,21 @@
 			<div id="ownerReminderBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
   			<div style="display:flex; align-items:center; justify-content:space-between; padding:4px 0;">
     		<span style="font-size:14px;">⏰ Напоминания о тренировках</span>
-   			<select id="reminderSelect" style="width:auto; min-width:140px; padding:6px 8px; font-size:13px;">
-  			<option value="0">Выкл</option>
-  			<option value="15">За 15 минут</option>
-  			<option value="30">За 30 минут</option>
- 			 <option value="60">За 1 час</option>
-  			<option value="120">За 2 часа</option>
-			</select>
+   			<div class="field" style="margin:0;">
+  <div class="custom-select" id="reminderCustomSelect">
+    <div class="custom-select-trigger" id="reminderTrigger">
+      <span id="reminderText">Выкл</span>
+      <span style="color: var(--muted);">▼</span>
+   			 </div>
+    			<div class="custom-select-options" id="reminderOptions">
+     			 <div class="custom-select-option" data-value="0">Выкл</div>
+     			 <div class="custom-select-option" data-value="15">За 15 минут</div>
+      			<div class="custom-select-option" data-value="30">За 30 минут</div>
+     			 <div class="custom-select-option" data-value="60">За 1 час</div>
+      			<div class="custom-select-option" data-value="120">За 2 часа</div>
+   			 </div>
+  			</div>
+			</div>
   		</div>
   	<div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам (±5 мин).</div>
 </div>
@@ -1734,8 +1742,7 @@ async function updatePushToggleState() {
 
 async function loadReminderSetting() {
   const block = $('#ownerReminderBlock');
-  const sel = $('#reminderSelect');
-  if (!block || !sel) return;
+  if (!block) return;
 
   if (!currentUser || currentUser.role !== 'owner') {
     block.style.display = 'none';
@@ -1743,40 +1750,95 @@ async function loadReminderSetting() {
   }
   block.style.display = 'block';
 
-  // Неактивность селекта, если пуш выключен
   const person = state.staff.find(s => s.id === currentUser.staffId);
   const pushOn = person ? !!person.push_enabled : false;
-  sel.disabled = !pushOn;
-  sel.style.opacity = pushOn ? '1' : '0.5';
+
+  // Неактивность кастомного селекта
+  const trigger = $('#reminderTrigger');
+  if (trigger) {
+    trigger.style.opacity = pushOn ? '1' : '0.5';
+    trigger.style.pointerEvents = pushOn ? '' : 'none';
+  }
 
   try {
     const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
     if (error || !data) return;
     const m = Number(data.minutes) || 0;
-    const opts = Array.from(sel.options).map(o => o.value);
+    // добавить опцию, если нет в списке
+    const opts = $$('#reminderOptions .custom-select-option').map(o => o.dataset.value);
     if (!opts.includes(String(m))) {
-      const opt = document.createElement('option');
-      opt.value = String(m);
+      const opt = document.createElement('div');
+      opt.className = 'custom-select-option';
+      opt.dataset.value = String(m);
       opt.textContent = `За ${m} мин`;
-      sel.appendChild(opt);
+      opt.onclick = () => { setReminderUI(String(m)); $('#reminderOptions').classList.remove('show'); saveReminderSetting(String(m)); };
+      $('#reminderOptions').appendChild(opt);
     }
-    sel.value = String(m);
+    setReminderUI(m);
   } catch (e) {
     console.warn('loadReminderSetting:', e);
   }
 }
+	
+/* ===== Кастомный селект напоминаний ===== */
+let _reminderValue = '0';
 
-$('#reminderSelect').addEventListener('change', async (e) => {
+function setReminderUI(val) {
+  _reminderValue = String(val);
+  const text = $('#reminderText');
+  const opts = $$('#reminderOptions .custom-select-option');
+  if (!opts.length) return;
+  let label = 'Выкл';
+  opts.forEach(o => {
+    const v = o.dataset.value;
+    const isSel = v === String(val);
+    o.classList.toggle('selected', isSel);
+    if (isSel) label = o.textContent;
+  });
+  if (text) text.textContent = label;
+}
+
+function initReminderSelect() {
+  const trigger = $('#reminderTrigger');
+  const optionsBox = $('#reminderOptions');
+  if (!trigger || !optionsBox) return;
+
+  trigger.onclick = (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.custom-select-options.show').forEach(box => {
+      if (box !== optionsBox) box.classList.remove('show');
+    });
+    optionsBox.classList.toggle('show');
+  };
+
+  optionsBox.querySelectorAll('.custom-select-option').forEach(opt => {
+    opt.onclick = () => {
+      const val = opt.dataset.value;
+      setReminderUI(val);
+      optionsBox.classList.remove('show');
+      saveReminderSetting(val);
+    };
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!trigger.contains(e.target) && !optionsBox.contains(e.target)) {
+      optionsBox.classList.remove('show');
+    }
+  });
+}
+
+async function saveReminderSetting(val) {
   if (!currentUser || currentUser.role !== 'owner') return;
-  const val = Number(e.target.value) || 0;
   try {
-    const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes: val });
+    const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes: Number(val) || 0 });
     if (error) { toast('Ошибка: ' + error.message, false); return; }
-    toast(val > 0 ? `Напоминания: за ${val} мин` : 'Напоминания отключены', true);
+    toast(Number(val) > 0 ? `Напоминания: за ${val} мин` : 'Напоминания отключены', true);
   } catch (err) {
     toast('Ошибка: ' + (err.message || err), false);
   }
-});	
+}
+
+initReminderSelect();	
   
   // --- Показать версии GAS и SW в настройках ---
 async function updateVersionLabels() {
@@ -1939,11 +2001,11 @@ $('#pushToggle').addEventListener('change', async (e) => {
     writePushCache(currentUser.staffId, deviceId, wantOn);
     saveState();
 
-  // Синхронизировать неактивность селекта напоминаний
-  const sel = $('#reminderSelect');
-  if (sel) {
-    sel.disabled = !wantOn;
-    sel.style.opacity = wantOn ? '1' : '0.5';
+    // Синхронизировать неактивность кастомного селекта напоминаний
+  const trigger = $('#reminderTrigger');
+  if (trigger) {
+    trigger.style.opacity = wantOn ? '1' : '0.5';
+    trigger.style.pointerEvents = wantOn ? '' : 'none';
   }
 
     toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены (обновления будут приходить тихо)', true);
