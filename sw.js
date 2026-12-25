@@ -95,6 +95,9 @@ self.addEventListener('push', (event) => {
   const body = data.body || data.message || '';
   const url = data.url || './';
 
+   // ДИАГНОСТИКА:
+  console.log('push data:', data, 'silent:', silent, 'evt:', evt, 's:', (() => { try { return new URL(url, self.location.origin).searchParams.get('s'); } catch (e) { return 'err'; } })(), 'title:', title, 'body:', body);
+
   // 1. Всегда уведомляем открытые окна (рефреш интерфейса)
   const notifyClients = self.clients
     .matchAll({ type: 'window', includeUncontrolled: true })
