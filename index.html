@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json" />
 
   <!-- iOS иконка -->
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/ios/icon-180x180.png">  
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/ios/icon-180x180.png">
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Конный клуб</title>
@@ -91,7 +91,7 @@
       50% { transform: scale(1.15); color: #d97706; } /* Увеличиваем и красим в оранжевый (--accent-2) */
       100% { transform: scale(1); }
     }
-    
+
     .sync-btn.syncing #syncIcon {
       animation: pulseCloud 1.5s ease-in-out infinite;
       /* Сама кнопка меняет цвет контура через класс .syncing */
@@ -105,7 +105,7 @@
   padding: 6px;
   border-radius: 8px;
 }
-    
+
 .topbar .logout:active { opacity: 0.7; }
 
     .content {
@@ -351,7 +351,7 @@
   85%  { opacity: 1; top: 20px; transform: translateX(-50%) scaleX(1); }
   100% { opacity: 0;    top: 10px; transform: translateX(-50%) scaleX(0.6); }
 }
-	  
+
 /* @keyframes fadeInOut {
   0%   { opacity: 0; top: 10px; }
   15%  { opacity: 1; top: 20px; }
@@ -399,7 +399,7 @@
     #splashScreen {
       animation: fadeInSplash 0.8s ease-out forwards;
     }
-    
+
     /* На ПК ограничиваем максимальную ширину сплеша */
     @media (min-width: 768px) {
       #splashScreen {
@@ -417,10 +417,10 @@
     }
 
     /* Применяем анимацию ко всем кнопкам и элементам с ролью кнопки */
-    button, 
-    .btn, 
-    .nav-btn, 
-    .add-btn, 
+    button,
+    .btn,
+    .nav-btn,
+    .add-btn,
     .sheet-actions button,
     .topbar button,
     #loginNameBtn {
@@ -430,8 +430,8 @@
     }
 
     /* Само нажатие */
-    button:active, 
-    .btn:active, 
+    button:active,
+    .btn:active,
     .nav-btn:active,
     .add-btn:active,
     #loginNameBtn:active {
@@ -566,7 +566,7 @@
   50%      { transform: translateX(0) scale(0.96, 0.99); }
   75%      { transform: translateX(5px) scale(0.96, 0.99); }
 }
-    
+
 .logo-img {
   position: relative;
   z-index: 1;
@@ -641,8 +641,8 @@
   /* Пауза в конце: 63–100% (18.5 с) */
   100%      { background-position: 600% 600%; opacity: 0; }
 }
-  
-    
+
+
 /* ===== НИЖНЯЯ НАВИГАЦИЯ (ТЯГУЧАЯ КАПЛЯ) ===== */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0;
@@ -683,22 +683,22 @@
 }
 
 /* Текст стал светлее и контрастнее */
-.nav-btn .ico { 
-  font-size: 20px; 
-  line-height: 1; 
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); 
+.nav-btn .ico {
+  font-size: 20px;
+  line-height: 1;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.nav-btn .nav-label { 
-  font-size: 10px; 
+.nav-btn .nav-label {
+  font-size: 10px;
   color: #d1c2a8; /* Светлее, чем --muted */
-  transition: color 0.3s ease; 
+  transition: color 0.3s ease;
   font-weight: 500;
 }
 
 /* Активная кнопка: иконка теперь будет "пружинить" (анимация в JS) */
-.nav-btn.active .nav-label { 
+.nav-btn.active .nav-label {
   color: #fbbf24; /* Яркий золотистый/оранжевый */
-  font-weight: 600; 
+  font-weight: 600;
 }
 .nav-btn.active .ico {
   color: #fbbf24;
@@ -713,19 +713,19 @@
   bottom: 6px;
   left: 0;
   width: 0;
-  
+
   /* Эффект матового стекла */
-  background: rgba(255, 255, 255, 0.08); 
+  background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0,0,0,0.2);
-  
+
   /* Уменьшили базовое скругление для более "жидкого" вида */
   border-radius: 14px;
   z-index: 1;
   pointer-events: none;
-  
+
   /* Сделали анимацию медленнее и более тягучей (0.6s) */
-  transition: left 0.6s cubic-bezier(0.25, 1, 0.3, 1), 
+  transition: left 0.6s cubic-bezier(0.25, 1, 0.3, 1),
               width 0.6s cubic-bezier(0.25, 1, 0.3, 1),
               border-radius 0.6s cubic-bezier(0.25, 1, 0.3, 1);
 }
@@ -737,7 +737,7 @@
   border-top-left-radius: 8px;
   border-bottom-left-radius: 8px;
   /* Немного сплющиваем по вертикали при растяжении для эффекта жидкости */
-  transform: scaleY(0.9); 
+  transform: scaleY(0.9);
 }
 
 .nav-bubble.stretching-left {
@@ -916,21 +916,20 @@
   flex-shrink: 0;
 }
 
- #reminderSelect {
-  background: var(--input-bg);
-  color: var(--text);
+/* ===== СЕГМЕНТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ НАПОМИНАНИЙ ===== */
+.reminder-seg { display: flex; gap: 6px; }
+.reminder-seg button {
+  flex: 1; padding: 8px 4px; border-radius: 10px; min-width: 0;
+  background: #3a2c20; color: #d9c6a6;
+  font-size: 13px; font-weight: 600;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 8px;
-  font-size: 13px;
+  cursor: pointer;
 }
-#reminderSelect:disabled {
-  opacity: 0.5;
+.reminder-seg button.active {
+  background: linear-gradient(180deg, #d97706, #b45309);
+  color: #fff8ec; border-color: #d97706;
 }
-#reminderSelect option {
-  background: var(--panel);
-  color: var(--text);
-}
+.reminder-seg.disabled { opacity: 0.5; pointer-events: none; }
 
 /* ===== БАННЕР УСТАНОВКИ PWA ===== */
 .install-banner {
@@ -984,19 +983,19 @@
   cursor: pointer;
   flex-shrink: 0;
   line-height: 1;
-}	  
+}
   </style>
 </head>
 <body>
-    
+
       <!-- КАСТОМНЫЙ СПЛЕШ-СКРИН -->
   <div id="splashScreen" style="position:fixed; inset:0; background:#000; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; transition: opacity 0.5s ease;">
-    
+
     <!-- Картинки -->
     <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center;">
       <!-- Иконка (видна сразу) -->
       <img id="splashIcon" src="icons/android/icon-192x192.png" style="width: 100px; height: 100px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5)); transition: opacity 0.5s ease;" alt="Загрузка...">
-      
+
       <!-- Фото лошади (появится, когда загрузится) -->
       <img id="splashPhoto" src="icons/splash.png" onload="showSplashPhoto()" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
     </div>
@@ -1029,7 +1028,7 @@
 </div>
 </div>
 
-	 <!-- БАННЕР УСТАНОВКИ PWA -->
+         <!-- БАННЕР УСТАНОВКИ PWA -->
   <div id="installBanner" class="install-banner">
     <div class="ib-text">
       <span id="installBannerText">Установить приложение на устройство?</span>
@@ -1126,7 +1125,7 @@
               </svg>
             </button>
           </div>
-          
+
           <div class="tabs-inline" id="tasksPhaseTabs">
             <button data-phase="pre" class="active">До тренировки</button>
             <button data-phase="post">После тренировки</button>
@@ -1179,7 +1178,7 @@
           <div id="manipAdminList"></div>
         </div>
         </div>
-      
+
     <nav class="bottom-nav" id="bottomNav">
   <!-- Сама "капля" (перетекающий фон) -->
   <div class="nav-bubble" id="navBubble"></div>
@@ -1215,7 +1214,7 @@
     </div>
   </button>
 </nav>
-        
+
       </div> <!-- Закрывается viewAdmin -->
 
      <!-- ОТДЕЛЬНЫЙ РАЗДЕЛ НАСТРОЕК -->
@@ -1234,27 +1233,17 @@
             </label>
           </div>
           <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
-			<div id="ownerReminderBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-  			<div style="display:flex; align-items:center; justify-content:space-between; padding:4px 0;">
-    		<span style="font-size:14px;">⏰ Напоминания о тренировках</span>
-   			<div class="field" style="margin:0;">
-  <div class="custom-select" id="reminderCustomSelect">
-    <div class="custom-select-trigger" id="reminderTrigger">
-      <span id="reminderText">Выкл</span>
-      <span style="color: var(--muted);">▼</span>
-   			 </div>
-    			<div class="custom-select-options" id="reminderOptions">
-     			 <div class="custom-select-option" data-value="0">Выкл</div>
-     			 <div class="custom-select-option" data-value="15">За 15 минут</div>
-      			<div class="custom-select-option" data-value="30">За 30 минут</div>
-     			 <div class="custom-select-option" data-value="60">За 1 час</div>
-      			<div class="custom-select-option" data-value="120">За 2 часа</div>
-   			 </div>
-  			</div>
-			</div>
-  		</div>
-  	<div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам (±5 мин).</div>
-</div>
+                        <div id="ownerReminderBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+            <div style="font-size:14px; padding:4px 0 8px 0;">⏰ Напоминания о тренировках</div>
+            <div class="reminder-seg" id="reminderSeg">
+              <button type="button" data-value="0" class="active">Выкл</button>
+              <button type="button" data-value="15">15м</button>
+              <button type="button" data-value="30">30м</button>
+              <button type="button" data-value="60">1ч</button>
+              <button type="button" data-value="120">2ч</button>
+            </div>
+            <div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам (±5 мин).</div>
+          </div>>
             <div id="verLine" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
           </div>
@@ -1329,7 +1318,7 @@
     </div>
   </div>
 
-	<!-- МОДАЛКА КОНТРОЛЬНОГО СЛОВА (recovery) -->
+        <!-- МОДАЛКА КОНТРОЛЬНОГО СЛОВА (recovery) -->
 <div class="overlay center-modal" id="recoveryModal">
   <div class="sheet">
     <h3 id="recoveryModalTitle" style="margin-bottom: 12px;">Контрольное слово</h3>
@@ -1428,7 +1417,7 @@
       <h3 style="text-align: center;">Код для сброса пароля</h3>
       <div class="field" style="text-align: center;">
         <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
-          Передайте этот код сотруднику <strong id="resetStaffName" style="color: var(--text);"></strong>.<br> 
+          Передайте этот код сотруднику <strong id="resetStaffName" style="color: var(--text);"></strong>.<br>
           Без него создать новый пароль невозможно.
         </p>
         <div id="resetCodeValue" style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: var(--accent-2); background: var(--bg); padding: 16px; border-radius: 12px; border: 1px solid var(--border);"></div>
@@ -1438,7 +1427,7 @@
         <button class="btn" id="shareResetCodeBtn">Поделиться</button>
       </div>
     </div>
-  
+
 
 <script>
 const KEY = 'horse_crm_v1';
@@ -1474,7 +1463,7 @@ const DEFAULT_STATE = {
   lessons: [],
   tasks: []
 };
-  
+
 /* ===== УТИЛИТЫ (должны быть объявлены ДО вызова loadState) ===== */
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -1509,12 +1498,12 @@ async function gasCall(params, timeoutMs = 15000) {
   if (token && token !== 'null' && token !== 'undefined') {
   params.token = token;
   }
-  
+
   return new Promise((resolve) => {
     const cbName = 'gasCb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const json = JSON.stringify(params);
     const encoded = btoa(unescape(encodeURIComponent(json)));
-    
+
     // Создаем глобальную функцию для JSONP
     window[cbName] = (data) => {
       delete window[cbName]; // Очищаем память
@@ -1524,7 +1513,7 @@ async function gasCall(params, timeoutMs = 15000) {
 
     const script = document.createElement('script');
     script.src = GAS_URL + '?callback=' + cbName + '&data=' + encodeURIComponent(encoded);
-    
+
     script.onerror = () => {
       delete window[cbName];
       resolve({ data: null, error: new Error('network error') });
@@ -1572,7 +1561,7 @@ async function gasCallPost(params, timeoutMs = 45000) {
     return { data: null, error: new Error('network error') };
   }
 }
-  
+
 // --- Метаданные версии на устройстве ---
 function readMeta() {
   try { return JSON.parse(localStorage.getItem(KEY_META) || '{}'); } catch (e) { return {}; }
@@ -1597,7 +1586,7 @@ async function checkAppVersion() {
       console.log(`🔄 Доступно обновление: ${localVersion} → ${serverVersion}`);
       // НЕ перезагружаем сразу — показываем модалку
       localStorage.setItem('horse_crm_app_ver', serverVersion);
-      
+
       // Размываем фон и показываем модалку (если ещё не показана)
       if (!$('#updateModal').classList.contains('show')) {
         $('#appScreen').classList.add('app-blur');
@@ -1605,7 +1594,7 @@ async function checkAppVersion() {
         $('#splashScreen').classList.add('app-blur');
         $('#updateModal').classList.add('show');
         lockScroll();
-        
+
         // Кнопка «Обновить» — чистит кеш и перезагружает
         $('#updateConfirmBtn').onclick = async () => {
   // НЕ удаляем KEY (state) — device_id останется в кеше → автовход сохранится
@@ -1619,7 +1608,7 @@ async function checkAppVersion() {
   }
   window.location.reload();
 };
-        
+
         // Кнопка «Позже» — просто закрывает модалку (обновление при следующем открытии)
         $('#updateCancelBtn').onclick = () => {
         $('#updateModal').classList.remove('show');
@@ -1653,7 +1642,7 @@ function getPushCache(staffId, deviceId) {
   if (item && item.deviceId === deviceId) return item.subscribed;
   return null;
 }
-  
+
 // --- Загрузка состояния ---
 async function loadState() {
   // Проверяем версию (в фоне, не блокируем запуск)
@@ -1768,27 +1757,14 @@ async function loadReminderSetting() {
   const person = state.staff.find(s => s.id === currentUser.staffId);
   const pushOn = person ? !!person.push_enabled : false;
 
-  // Неактивность кастомного селекта
-  const trigger = $('#reminderTrigger');
-  if (trigger) {
-    trigger.style.opacity = pushOn ? '1' : '0.5';
-    trigger.style.pointerEvents = pushOn ? '' : 'none';
-  }
+  // Неактивность сегментов, если пуш выключен
+  const seg = $('#reminderSeg');
+  if (seg) seg.classList.toggle('disabled', !pushOn);
 
   try {
     const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
     if (error || !data) return;
     const m = Number(data.minutes) || 0;
-    // добавить опцию, если нет в списке
-    const opts = $$('#reminderOptions .custom-select-option').map(o => o.dataset.value);
-    if (!opts.includes(String(m))) {
-      const opt = document.createElement('div');
-      opt.className = 'custom-select-option';
-      opt.dataset.value = String(m);
-      opt.textContent = `За ${m} мин`;
-      opt.onclick = () => { setReminderUI(String(m)); $('#reminderOptions').classList.remove('show'); saveReminderSetting(String(m)); };
-      $('#reminderOptions').appendChild(opt);
-    }
     setReminderUI(m);
   } catch (e) {
     console.warn('loadReminderSetting:', e);
@@ -1812,61 +1788,38 @@ async function refreshPasswordResets() {
       window._passwordResetsToastShown = true;
       toast(`⚠️ Есть запросы на сброс пароля: ${set.size}`, false);
     }
-	    if (view === 'admin') {
-    renderAdmin();
-    if (currentUser && currentUser.role === 'owner') {
-      refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
-    }
-  }
   } catch (e) {
     console.warn('refreshPasswordResets:', e);
   }
-}	
-	
+}
+
 /* ===== Кастомный селект напоминаний ===== */
 let _reminderValue = '0';
 
 function setReminderUI(val) {
   _reminderValue = String(val);
-  const text = $('#reminderText');
-  const opts = $$('#reminderOptions .custom-select-option');
-  if (!opts.length) return;
-  let label = 'Выкл';
-  opts.forEach(o => {
-    const v = o.dataset.value;
-    const isSel = v === String(val);
-    o.classList.toggle('selected', isSel);
-    if (isSel) label = o.textContent;
+  const seg = $('#reminderSeg');
+  if (!seg) return;
+  let matched = false;
+  seg.querySelectorAll('button').forEach(b => {
+    const isSel = b.dataset.value === String(val);
+    b.classList.toggle('active', isSel);
+    if (isSel) matched = true;
   });
-  if (text) text.textContent = label;
+  // Если значение не из списка (например, задано вручную в GAS) — снять подсветку
+  if (!matched) seg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
 }
 
-function initReminderSelect() {
-  const trigger = $('#reminderTrigger');
-  const optionsBox = $('#reminderOptions');
-  if (!trigger || !optionsBox) return;
-
-  trigger.onclick = (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('.custom-select-options.show').forEach(box => {
-      if (box !== optionsBox) box.classList.remove('show');
-    });
-    optionsBox.classList.toggle('show');
-  };
-
-  optionsBox.querySelectorAll('.custom-select-option').forEach(opt => {
-    opt.onclick = () => {
-      const val = opt.dataset.value;
+function initReminderSeg() {
+  const seg = $('#reminderSeg');
+  if (!seg) return;
+  seg.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => {
+      const val = btn.dataset.value;
+      if (val === _reminderValue) return;
       setReminderUI(val);
-      optionsBox.classList.remove('show');
       saveReminderSetting(val);
     };
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!trigger.contains(e.target) && !optionsBox.contains(e.target)) {
-      optionsBox.classList.remove('show');
-    }
   });
 }
 
@@ -1881,8 +1834,8 @@ async function saveReminderSetting(val) {
   }
 }
 
-initReminderSelect();	
-  
+initReminderSeg();
+
   // --- Показать версии GAS и SW в настройках ---
 async function updateVersionLabels() {
   // 1. Версия GAS (APP_CLIENT_VERSION)
@@ -1960,7 +1913,7 @@ document.addEventListener('click', async (e) => {
   await updateVersionLabels();
   toast('Версии актуальны', true);
 });
-  
+
       async function hashPassword(password) {
   if (!password) return '';
   const msgBuffer = new TextEncoder().encode(password);
@@ -2023,7 +1976,7 @@ async function subscribeToPush() {
     return false;
   }
 }
-  
+
 // Обработчик тоггла: управляет только push_enabled (видимый/silent), подписку НЕ удаляет
 $('#pushToggle').addEventListener('change', async (e) => {
   const wantOn = e.target.checked; // true = видимые баннеры, false = только silent
@@ -2044,12 +1997,9 @@ $('#pushToggle').addEventListener('change', async (e) => {
     writePushCache(currentUser.staffId, deviceId, wantOn);
     saveState();
 
-    // Синхронизировать неактивность кастомного селекта напоминаний
-  const trigger = $('#reminderTrigger');
-  if (trigger) {
-    trigger.style.opacity = wantOn ? '1' : '0.5';
-    trigger.style.pointerEvents = wantOn ? '' : 'none';
-  }
+    // Синхронизировать неактивность сегментов напоминаний
+    const seg = $('#reminderSeg');
+    if (seg) seg.classList.toggle('disabled', !wantOn);
 
     toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены (обновления будут приходить тихо)', true);
   } catch (err) {
@@ -2057,7 +2007,7 @@ $('#pushToggle').addEventListener('change', async (e) => {
     toast('Ошибка: ' + (err.message || err), false);
   }
 });
-  
+
 // Вспомогательная функция для ключа
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -2116,7 +2066,7 @@ async function syncFromCloudInBackground() {
 // --- Сохранение: мгновенно в кеш, потом дебаунс-отправка в GAS ---
 function saveState() {
   localStorage.setItem(KEY, JSON.stringify(state));
-  
+
   // Помечаем, что есть несинхронизированные изменения
   localStorage.setItem('horse_crm_pending', 'true');
 
@@ -2238,7 +2188,7 @@ async function manualSync() {
 }
 
 $('#syncBtn').addEventListener('click', manualSync);
-window.addEventListener('online', () => { 
+window.addEventListener('online', () => {
   setSyncStatus('');
   if (localStorage.getItem('horse_crm_pending') === 'true') {
     console.log('🌐 Появилась сеть. Отправляем данные...');
@@ -2274,7 +2224,7 @@ function updateSplashProgress(percent, text) {
   if (bar) bar.style.width = percent + '%';
   if (label && text) label.textContent = text;
 }
-  
+
 function horseName(id) { return (state.horses.find(h => h.id === id) || {}).name || '—'; }
 function staffName(id) { return (state.staff.find(s => s.id === id) || {}).name || '—'; }
 function lockScroll()   { document.body.style.overflow = 'hidden'; }
@@ -2294,7 +2244,7 @@ let selectedStaffId = null;
 
 function renderLogin() {
   const staffList = (state && state.staff) ? [...state.staff] : [];
-  
+
   staffList.sort((a, b) => {
     if (a.role === 'owner' && b.role !== 'owner') return -1;
     if (a.role !== 'owner' && b.role === 'owner') return 1;
@@ -2341,7 +2291,7 @@ function enterApp(staffId) {
   $('#topRole').textContent = ROLES[person.role].title + ' · ' + currentUser.name;
   startApp();
   maybeStartTourForCurrentUser()
-} 
+}
 
 
 // Публичная — для автовхода (device_id), запускает updatePushToggleState
@@ -2418,12 +2368,12 @@ async function doLogin(staffId) {
     updatePushToggleState().catch(err => console.warn('updatePushToggleState:', err));
   });
 }
-  
+
 // Обработчик кнопки "Войти" на экране входа
 $('#loginBtn').addEventListener('click', () => {
   const staffId = selectedStaffId;
   if (!staffId) return toast('Выберите сотрудника');
-  
+
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return toast('Сотрудник не найден');
 
@@ -2536,7 +2486,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
     return;
   }
-    
+
   // ---------- ветка 3: обычный вход ----------
   const inputHash = await hashPassword(inputPass);
   if (inputHash !== person.password_hash) {
@@ -2645,7 +2595,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
     })();
   }
 });
-  
+
 function allowedViews(role) {
   if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
   if (role === 'trainer') return ['schedule', 'tasks', 'horses', 'settings'];
@@ -2674,6 +2624,7 @@ function startApp() {
   // 3. Фоном подтягиваем настройку напоминаний (только для владельца)
   if (currentUser && currentUser.role === 'owner') {
     loadReminderSetting().catch(e => console.warn('loadReminderSetting:', e));
+    setTimeout(() => refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e)), 2000);
   }
 
   // 4. Предложить установку PWA (после входа, с задержкой — чтобы интерфейс отрисовался)
@@ -2711,7 +2662,7 @@ async function updateVersionInfo() {
     verSwEl.textContent = '?';
   }
 }
-  
+
 function switchView(view) {
   const views = allowedViews(currentUser.role);
   if (!views.includes(view)) view = views[0];
@@ -2723,18 +2674,23 @@ function switchView(view) {
     const isOwner = currentUser.role === 'owner';
     const addBtn = $('#addLessonBtn');
     if (addBtn) addBtn.style.display = isOwner ? 'block' : 'none';
-    
-    openWeekDay = null; 
+
+    openWeekDay = null;
     renderCalendar();
   }
   if (view === 'tasks') renderTasks();
   if (view === 'horses') renderHorsesView();
-  if (view === 'admin') renderAdmin();
-     if (view === 'settings') {
-  updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-  updateVersionInfo();
-  loadReminderSetting();
-}
+  if (view === 'admin') {
+    renderAdmin();
+    if (currentUser && currentUser.role === 'owner') {
+      refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
+    }
+  }
+  if (view === 'settings') {
+    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+    updateVersionInfo();
+    loadReminderSetting();
+  }
 }
 
   function goToView(view) {
@@ -2762,7 +2718,7 @@ function switchView(view) {
   // 2. Переключаем раздел
   switchView(view);
 }
-  
+
 // Функция для позиционирования капли
 function moveNavBubble(btn, animateStretch = false, direction = null) {
   const bubble = document.getElementById('navBubble');
@@ -2774,12 +2730,12 @@ function moveNavBubble(btn, animateStretch = false, direction = null) {
 
   const leftPos = btnRect.left - navRect.left;
   const width = btnRect.width;
-  const padding = 4; 
-  
+  const padding = 4;
+
   if (animateStretch && direction) {
     // 1. Включаем эффект вытягивания
     bubble.classList.add(`stretching-${direction}`);
-    
+
     // 2. Отправляем каплю в путь
     requestAnimationFrame(() => {
       bubble.style.left = (leftPos + padding) + 'px';
@@ -2809,8 +2765,8 @@ function updateActiveNavBtn(newBtn) {
 
   if (newBtn) {
     newBtn.classList.add('active');
-    
-    // Добавляем класс для анимации иконки С ЗАДЕРЖКОЙ, 
+
+    // Добавляем класс для анимации иконки С ЗАДЕРЖКОЙ,
     // чтобы иконка "ожила" только когда капля доедет
     setTimeout(() => {
       newBtn.classList.add('icon-active');
@@ -2820,7 +2776,7 @@ function updateActiveNavBtn(newBtn) {
 
 // Инициализация
 
-  
+
 // Функция для перехода к задачам на сегодня (аналог goToToday)
 function goToTasksToday() {
   tasksDate = new Date();
@@ -2833,13 +2789,13 @@ $$('#bottomNav .nav-btn').forEach((b) => {
   b.addEventListener('click', () => {
     const view = b.dataset.view;
     const wasActive = b.classList.contains('active');
-    
+
     // Если уже в Расписании и нажали снова — на сегодня
     if (view === 'schedule' && wasActive) {
       goToToday();
       return;
     }
-    
+
     // Если уже в Задачах и нажали снова — на сегодня (если дата не сегодня)
     if (view === 'tasks' && wasActive) {
       const isToday = sameDay(tasksDate, new Date());
@@ -2848,7 +2804,7 @@ $$('#bottomNav .nav-btn').forEach((b) => {
       }
       return;
     }
-    
+
     if (wasActive) return; // повторный клик по другой активной вкладке — ничего
 
     const allBtns = Array.from(document.querySelectorAll('#bottomNav .nav-btn'));
@@ -2865,7 +2821,7 @@ $$('#bottomNav .nav-btn').forEach((b) => {
     switchView(view);
   });
 });
-  
+
 /* ===== РАСПИСАНИЕ ===== */
 $$('.cal-modes button').forEach(b => {
   b.addEventListener('click', () => {
@@ -2887,7 +2843,7 @@ function shiftCalendar(dir) {
 
 function myLessons() {
   if (currentUser.role === 'trainer') return state.lessons.filter(l => l.trainerId === currentUser.staffId);
-  
+
   // Если это конюх или сотрудник — показываем только те тренировки, где у него есть задачи
   if (currentUser.role === 'staff' || currentUser.role === 'groom') {
     // Собираем ID тренировок, где этот сотрудник назначен хотя бы на одну задачу
@@ -2898,7 +2854,7 @@ function myLessons() {
     );
     return state.lessons.filter(l => myLessonIds.has(l.id));
   }
-  
+
   return state.lessons;
 }
 
@@ -2913,17 +2869,17 @@ function renderCalendar() {
     const first = new Date(y, m, 1);
     const dow = (first.getDay() + 6) % 7;
     const start = addDays(first, -dow);
-    
+
     let html = '<div class="month-grid">';
     ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(d => html += `<div class="dow">${d}</div>`);
-    
+
     for (let i = 0; i < 42; i++) {
       const d = addDays(start, i);
       const ds = ymd(d);
       const isOther = d.getMonth() !== m;
       const isToday = sameDay(d, new Date());
       const dayLessons = lessons.filter(l => l.date === ds);
-      
+
       // Обратите внимание: атрибут data-date вынесен корректно
       html += `<div class="month-cell ${isOther ? 'other' : ''} ${isToday ? 'today' : ''}" data-date="${ds}">
         <div class="num">${d.getDate()}</div>
@@ -2933,25 +2889,25 @@ function renderCalendar() {
     }
     html += '</div>';
     area.innerHTML = html;
-    
+
     // Обработчик клика по ячейке месяца
     area.querySelectorAll('.month-cell').forEach(cell => {
       cell.onclick = (e) => {
         const dateStr = cell.dataset.date;
         if (!dateStr) return;
-        
+
         // Визуальная реакция
         cell.style.background = '#5a4229';
         setTimeout(() => {
           cell.style.background = '';
-          
+
           // Переключаем на режим День
           calMode = 'day';
           calCursor = toDate(dateStr); // используем функцию toDate
-          
+
           // Обновляем активную кнопку в переключателе режимов
           $$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'day'));
-          
+
           // Перерисовываем календарь
           renderCalendar();
         }, 150);
@@ -2976,7 +2932,7 @@ function renderCalendar() {
       const isToday = sameDay(d, today);
       const isOpen = openWeekDay === ds;
       const dayLessons = lessons.filter(l => l.date === ds).sort((a, b) => a.time.localeCompare(b.time));
-      
+
       html += `<div class="day-block ${isToday ? 'today-block' : ''}" data-day="${ds}">
         <div class="day-title">
           ${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}
@@ -2997,11 +2953,11 @@ function renderCalendar() {
         renderCalendar();
       };
     });
-    
+
         area.querySelectorAll('.lesson').forEach(el => {
-      el.onclick = (e) => { 
-        e.stopPropagation(); 
-        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson); 
+      el.onclick = (e) => {
+        e.stopPropagation();
+        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson);
       };
     });
 
@@ -3010,14 +2966,14 @@ function renderCalendar() {
     title.textContent = calCursor.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     const ds = ymd(calCursor);
     const dayLessons = lessons.filter(l => l.date === ds).sort((a, b) => a.time.localeCompare(b.time));
-    
+
     area.innerHTML = `<div class="day-grid"><div class="day-block">
       ${dayLessons.length ? dayLessons.map(lessonRow).join('') : '<div class="empty">На этот день тренировок нет</div>'}
     </div></div>`;
-    
+
         area.querySelectorAll('.lesson').forEach(el => {
-      el.onclick = () => { 
-        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson); 
+      el.onclick = () => {
+        if (currentUser.role === 'owner') openLessonModal(el.dataset.lesson);
       };
     });
   }
@@ -3045,7 +3001,7 @@ function openLessonModal(lessonId) {
   editingLessonId = lessonId || null;
   const l = lessonId ? state.lessons.find(x => x.id === lessonId) : null;
   $('#lessonModalTitle').textContent = l ? 'Редактировать тренировку' : 'Новая тренировка';
-  let defaultDate = ymd(calCursor);   
+  let defaultDate = ymd(calCursor);
   if (calMode === 'week' && openWeekDay) {     defaultDate = openWeekDay;   }   $('#lessonDate').value = l ? l.date : defaultDate;
   $('#lessonTime').value = l ? l.time : '09:00';
   $('#lessonHorse').innerHTML = state.horses.map(h => `<option value="${h.id}" ${l && l.horseId === h.id ? 'selected' : ''}>${h.name}</option>`).join('');
@@ -3055,7 +3011,7 @@ function openLessonModal(lessonId) {
   $('#lessonStudent').value = l ? (l.student || '') : '';
   $('#lessonDuration').value = l ? l.duration : 60;
   $('#lessonDelete').style.display = l ? 'block' : 'none';
-  
+
   // 👇 ВСТАВИТЬ СЮДА (после заполнения innerHTML у select'ов, но до показа модалки)
   if (typeof updateHorseSelect === 'function') updateHorseSelect();
   if (typeof updateTrainerSelect === 'function') updateTrainerSelect();
@@ -3087,7 +3043,7 @@ function initCustomSelect(triggerId, optionsId, hiddenSelectId, textId) {
       div.textContent = opt.textContent;
       div.dataset.value = opt.value;
       if (hiddenSelect.value === opt.value) div.classList.add('selected');
-      
+
       div.onclick = () => {
         hiddenSelect.value = opt.value;
         textSpan.textContent = opt.textContent;
@@ -3098,7 +3054,7 @@ function initCustomSelect(triggerId, optionsId, hiddenSelectId, textId) {
       };
       optionsBox.appendChild(div);
     });
-    
+
     // Обновляем текст при открытии
     const currentOpt = hiddenSelect.options[hiddenSelect.selectedIndex];
     if (currentOpt) textSpan.textContent = currentOpt.textContent;
@@ -3121,7 +3077,7 @@ function initCustomSelect(triggerId, optionsId, hiddenSelectId, textId) {
       optionsBox.classList.remove('show');
     }
   });
-  
+
   // Возвращаем функцию обновления
   return updateOptions;
 }
@@ -3202,7 +3158,7 @@ gasCall({
   toast(editingLessonId ? 'Тренировка обновлена' : 'Тренировка добавлена', true);
   renderCalendar();
 });
-  
+
 $('#lessonDelete').addEventListener('click', () => {
   if (!editingLessonId) return;
   // Закрываем модалку редактирования и открываем модалку подтверждения
@@ -3272,7 +3228,7 @@ $('#deleteLessonConfirm').addEventListener('click', async () => {
   toast('Тренировка удалена', true);
 });
 
-  
+
 /* ===== ЗАДАЧИ ===== */
 let tasksPhase = 'pre';
 $$('#tasksPhaseTabs button').forEach(b => {
@@ -3287,7 +3243,7 @@ function renderTasks() {
   // Устанавливаем дату
   const dateStr = ymd(tasksDate);
   $('#tasksDateLabel').textContent = tasksDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-  
+
   const dayLessons = state.lessons.filter(l => l.date === dateStr);
   const list = $('#tasksList');
   const isStaff = currentUser.role === 'staff' || currentUser.role === 'groom';
@@ -3318,19 +3274,19 @@ function renderTasks() {
   if (isStaff) {
     for (const horseId in grouped) {
       let hasTasksForHorse = false;
-      
+
       for (const lessonId in grouped[horseId]) {
         const lessonData = grouped[horseId][lessonId];
         // Проверяем, есть ли в этой тренировке хотя бы одна задача, назначенная на текущего пользователя
         const hasMyTasks = lessonData.tasks.some(t => t.staffId === currentUser.staffId);
-        
+
         if (!hasMyTasks) {
           delete grouped[horseId][lessonId]; // Удаляем тренировку без задач
         } else {
           hasTasksForHorse = true;
         }
       }
-      
+
       // Если у лошади не осталось ни одной тренировки с нашими задачами — удаляем лошадь
       if (!hasTasksForHorse) {
         delete grouped[horseId];
@@ -3345,7 +3301,7 @@ function renderTasks() {
     let totalTasks = 0;
     for (const lid in horseLessons) totalTasks += horseLessons[lid].tasks.length;
     const isHorseOpen = openHorses.has(horseId);
-    
+
     html += `<div class="card" style="margin-bottom:10px; padding: 0;">
       <!-- УРОВЕНЬ 1: ЛОШАДЬ -->
       <div class="day-block ${isHorseOpen ? 'today-block' : ''}" style="border: none; ${isHorseOpen ? 'border-bottom: 1px solid var(--border);' : ''} border-radius: 16px 16px 0 0; cursor: pointer;" onclick="toggleHorse('${horseId}', this)">
@@ -3353,7 +3309,7 @@ function renderTasks() {
           🐎 ${hName} <span class="badge">${totalTasks} задач</span>
         </div>
       </div>
-      
+
       <div style="display: ${isHorseOpen ? 'block' : 'none'}; padding: 0 10px 10px 10px;">
         ${Object.values(horseLessons).map(({ lesson, tasks }) => {
           // УРОВЕНЬ 2: ТРЕНИРОВКА
@@ -3362,7 +3318,7 @@ function renderTasks() {
               <span style="font-size: 13px; font-weight: 600; color: var(--accent-2);">${lesson.time} (Тренер: ${staffName(lesson.trainerId)})</span>
               <span style="font-size: 11px; color: var(--muted);">${tasks.length} задач ▼</span>
             </div>
-            
+
             <div style="display: ${openLessons.has(lesson.id) ? 'block' : 'none'}; padding: 0 12px; background: var(--panel);">
               ${tasks.map(t => {
                 const m = state.manipulations[t.phase].find(x => x.id === t.manipId) || { name: '—' };
@@ -3384,7 +3340,7 @@ function renderTasks() {
       </div>
     </div>`;
   }
-  
+
   list.innerHTML = html;
 
   // Обработчики чекбоксов
@@ -3461,9 +3417,9 @@ function toggleLesson(lessonId, el) {
     el.nextElementSibling.style.display = 'block';
   }
 }
-  
+
 // Модалка выбора сотрудника в задачах
-  
+
 let assigningTaskId = null;
 
 function openAssignModal(taskId) {
@@ -3552,7 +3508,7 @@ function assignStaffToTask(staffId) {
   renderTasks();
   closeAssignModal();
 }
-  
+
 /* ===== ЛОШАДИ ===== */
 function renderHorsesView() {
   const today = todayStr();
@@ -3631,7 +3587,7 @@ $('#deleteEntityConfirm').addEventListener('click', async () => {
   _deleteEntityCallback = null;
   if (cb) await cb();
 });
-  
+
 function renderAdmin() {
   $('#staffAdminList').innerHTML = state.staff.map(s => {
     const pending = window._passwordResets && window._passwordResets.has(String(s.id));
@@ -3734,7 +3690,7 @@ function renderAdmin() {
     );
   });
 }
-  
+
 let currentResetCode = ''; // Переменная для хранения кода
 
 
@@ -3814,7 +3770,7 @@ $('#recoverySubmitBtn').addEventListener('click', async () => {
 $('#recoveryPhraseInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('#recoverySubmitBtn').click();
 });
-	
+
 async function requestPasswordReset() {
   const staffId = loginAttemptId;
   if (!staffId) return;
@@ -3844,31 +3800,30 @@ async function requestPasswordReset() {
     if (btn) { btn.disabled = false; btn.style.opacity = ''; }
   }
 }
-	
+
 function resetStaffPassword(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
-  
+
   // Генерируем случайный 4-значный код
   const resetCode = Math.floor(1000 + Math.random() * 9000).toString();
   currentResetCode = resetCode;
-  
+
   // Сохраняем код как временный пароль
-  person.password_hash = resetCode; 
+  person.password_hash = resetCode;
   person.device_id = ''; // Отвязываем устройство
-  
+
   saveState();
-  
+
   // Показываем код Владельцу в модалке
   $('#resetStaffName').textContent = person.name;
   $('#resetCodeValue').textContent = resetCode;
   $('#resetCodeModal').classList.add('show');
   lockScroll();
-  
+
+  gasCall({ action: 'resolve_password_reset', staffId }).catch(e => console.warn('resolve_password_reset:', e));
+  if (window._passwordResets) window._passwordResets.delete(String(staffId));
   renderAdmin();
-gasCall({ action: 'resolve_password_reset', staffId }).catch(e => console.warn('resolve_password_reset:', e));
-if (window._passwordResets) window._passwordResets.delete(String(staffId));
-renderAdmin();	
 }
 
 // Копирование кода по клику на цифры
@@ -3891,10 +3846,10 @@ $('#resetCodeValue').addEventListener('click', async () => {
     toast('Код скопирован', true);
   }
 });
-  
+
 $('#shareResetCodeBtn').addEventListener('click', async () => {
   const text = `Код для сброса пароля конного клуба "Атос": ${currentResetCode}\n\nВведите его на экране входа, чтобы задать новый пароль.`;
-  
+
   if (navigator.share) {
     try {
       await navigator.share({
@@ -3914,7 +3869,7 @@ $('#shareResetCodeBtn').addEventListener('click', async () => {
     }
   }
 });
-  
+
 $('#addStaffBtn').addEventListener('click', async () => {
   const name = $('#newStaff').value.trim();
   const password = $('#newStaffPass').value.trim();
@@ -3936,7 +3891,7 @@ $('#addStaffBtn').addEventListener('click', async () => {
   renderAdmin();
 });
 
-  
+
 $('#addHorseBtn').addEventListener('click', () => {
   const name = $('#newHorse').value.trim();
   if (!name) return;
@@ -3995,7 +3950,7 @@ bindSwipe($('#viewTasks'), () => {
   $$('#tasksPhaseTabs button').forEach(b => b.classList.toggle('active', b.dataset.phase === tasksPhase));
   renderTasks();
 });
-	// Свайпы в туре: влево → следующий шаг, вправо → предыдущий
+        // Свайпы в туре: влево → следующий шаг, вправо → предыдущий
 (function initTourSwipe() {
   const card = document.getElementById('tourCard');
   if (!card) return;
@@ -4029,7 +3984,7 @@ bindSwipe($('#viewTasks'), () => {
     }
   }, { passive: true });
 })();
-  
+
 // === ДИАГНОСТИКА GAS И ЗАГРУЗКА ===
 async function testGasConnection() {
   updateSplashProgress(15, 'Соединение с сервером...');
@@ -4057,13 +4012,13 @@ async function testGasConnection() {
     if (currentUser) renderAllAfterSync();
   }, 300);
 }
-  
+
  // Обработчик пушей для обновления интерфейса
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (event) => {
   const msg = event.data || {};
   if (msg.type !== 'PUSH_RECEIVED') return;
-	
+
   // Принудительный выход (сброс пароля владельца) — очистить и выйти
   if (msg.event === 'force_logout') {
     try {
@@ -4080,7 +4035,7 @@ if ('serviceWorker' in navigator) {
     renderLogin();
     toast('Сеанс завершён. Войдите заново', false);
     return;
-  }  
+  }
 
   // Для событий тренировок — всегда тянем load_all (версия в пуше может быть старой)
   const forceReload = (msg.event === 'lesson_changed' || msg.event === 'lesson_deleted');
@@ -4134,7 +4089,7 @@ if ('serviceWorker' in navigator) {
     const evt = u.searchParams.get('e');
     if (evt === 'lesson_deleted' || evt === 'lesson_changed') switchView('schedule');
     if (evt === 'task_done' || evt === 'task_assigned') switchView('tasks');
-	if (evt === 'lesson_reminder') switchView('schedule');
+        if (evt === 'lesson_reminder') switchView('schedule');
   } catch (e) {}
 });
 }
@@ -4176,10 +4131,10 @@ window.splashPhotoShown = false;
 function showSplashPhoto() {
   if (window.splashPhotoShown) return; // Защита от повторного вызова
   window.splashPhotoShown = true;
-  
+
   const splashIcon = document.getElementById('splashIcon');
   const splashPhoto = document.getElementById('splashPhoto');
-  
+
   if (splashIcon && splashPhoto) {
     splashIcon.style.opacity = '0';
     splashPhoto.style.opacity = '1';
@@ -4359,15 +4314,15 @@ function getTourSteps(role) {
 }
 
 
-  
+
 function startTour() {
   if (!currentUser) return;
   _tourSteps = getTourSteps(currentUser.role);
   _tourStep = 0;
   calMode = 'month';
   calCursor = new Date();          // опционально — на текущий месяц
-	openWeekDay = null;
-	$$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'month'));
+        openWeekDay = null;
+        $$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'month'));
   goToView('schedule');   // переключит раздел + активную кнопку + каплю
   _showTourStep();
 }
@@ -4400,7 +4355,7 @@ function skipTour() {
   }
 }
 
-	function remindTour() {
+        function remindTour() {
   _hideTour();
   // Не отмечаем тур пройденным — при следующем входе/запуске покажется снова
   if (currentUser && currentUser.staffId) {
@@ -4448,7 +4403,7 @@ function _showTourStep() {
     document.getElementById('tourNextBtn').textContent = _tourStep === total - 1 ? 'Готово' : 'Далее';
     const prevBtn = document.getElementById('tourPrevBtn');
     if (prevBtn) prevBtn.style.display = _tourStep === 0 ? 'none' : 'inline-block';
-	const remindBtn = document.getElementById('tourRemindBtn');
+        const remindBtn = document.getElementById('tourRemindBtn');
     if (remindBtn) remindBtn.style.display = _tourStep === 0 ? 'inline-block' : 'none';
 
     document.getElementById('tourDots').innerHTML = _tourSteps.map((_, i) =>
@@ -4623,7 +4578,7 @@ async function installApp() {
     closeInstallBanner();
   }
 }
-	
+
 </script>
 </body>
 </html>
