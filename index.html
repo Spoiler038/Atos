@@ -1779,6 +1779,28 @@ async function loadReminderSetting() {
     console.warn('loadReminderSetting:', e);
   }
 }
+
+window._passwordResets = new Set();
+
+async function refreshPasswordResets() {
+  if (!currentUser || currentUser.role !== 'owner') return;
+  try {
+    const { data, error } = await gasCall({ action: 'get_password_resets' }, 5000);
+    if (error || !data) return;
+    const set = new Set((data.resets || []).map(r => String(r.staff_id)));
+    window._passwordResets = set;
+    // Если открыта админка — перерисовать (кнопки «⚠️ Сброс»)
+    const adminView = document.getElementById('viewAdmin');
+    if (adminView && adminView.classList.contains('active')) renderAdmin();
+    // Тост при первом обнаружении (если есть pending)
+    if (set.size > 0 && !window._passwordResetsToastShown) {
+      window._passwordResetsToastShown = true;
+      toast(`⚠️ Есть запросы на сброс пароля: ${set.size}`, false);
+    }
+  } catch (e) {
+    console.warn('refreshPasswordResets:', e);
+  }
+}	
 	
 /* ===== Кастомный селект напоминаний ===== */
 let _reminderValue = '0';
