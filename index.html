@@ -2001,7 +2001,7 @@ $('#pushToggle').addEventListener('change', async (e) => {
     const seg = $('#reminderSeg');
     if (seg) seg.classList.toggle('disabled', !wantOn);
 
-    toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены (обновления будут приходить тихо)', true);
+    toast(wantOn ? 'Уведомления включены' : 'Уведомления отключены', true);
   } catch (err) {
     e.target.checked = !wantOn;
     toast('Ошибка: ' + (err.message || err), false);
