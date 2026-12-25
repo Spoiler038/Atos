@@ -1247,7 +1247,7 @@
   		</div>
   	<div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам (±5 мин).</div>
 </div>
-            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
+            <div id="verLine" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
           </div>
         </div>
@@ -1812,7 +1812,7 @@ async function updateVersionLabels() {
 
   // Тап по версии → принудительная проверка обновления
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('#verGas, #verSw');
+  const t = e.target.closest('#verLine, #verGas, #verSw, #verApp');
   if (!t) return;
 
   toast('Проверяю обновления...', true);
