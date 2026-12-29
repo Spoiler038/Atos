@@ -2336,12 +2336,12 @@ async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
 
-    // снять device_id с других сотрудников (кто был привязан к этому устройству)
+  // снять device_id с других сотрудников (кто был привязан к этому устройству)
   state.staff.forEach(s => { if (s.id !== staffId && String(s.device_id) === String(deviceId)) s.device_id = ''; });
   person.device_id = deviceId;
   pushSubscribed = null;
 
-  // Пауза для анимации
+  // Пауза для анимации (как раньше — 2 с)
   await new Promise(r => setTimeout(r, 2000));
 
   // 1. Сразу показываем интерфейс
@@ -2350,44 +2350,40 @@ async function doLogin(staffId) {
   // 2. Локальный кеш + дебаунс
   saveState();
 
-    // 3. Токен → save_all → подписка → updatePushToggleState
-  await gasCall({ action: 'generate_token', staffId, passwordHash: person.password_hash }).then(async ({ data, error }) => {
+  // 3. Токен (ждём — он нужен для защищённых экшенов), но save_all — в фоне
+  try {
+    const { data, error } = await gasCall({ action: 'generate_token', staffId, passwordHash: person.password_hash });
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
 
-      try {
-        await gasCallPost({
-          action: 'save_all',
-          token: data.token,
-          state: {
-            staff: state.staff,
-            horses: state.horses,
-            manipulations: state.manipulations,
-            lessons: state.lessons,
-            tasks: state.tasks
-          }
-        });
-      } catch (e) { console.warn('save_all on login:', e); }
-
-      // Авто-подписка — всегда при granted
-      if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
-        try {
-          await subscribeToPush();
-        } catch (e) {
-          console.warn('push init on login:', e);
+      // save_all — в фоне, не блокируем UI и закрытие модалки
+      gasCallPost({
+        action: 'save_all',
+        token: data.token,
+        state: {
+          staff: state.staff,
+          horses: state.horses,
+          manipulations: state.manipulations,
+          lessons: state.lessons,
+          tasks: state.tasks
         }
+      }).catch(e => console.warn('save_all on login:', e));
+
+      // Авто-подписка — тоже в фоне
+      if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
+        subscribeToPush().catch(e => console.warn('push init on login:', e));
       }
     } else {
       console.warn('generate_token:', error);
     }
-
-    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-  }).catch(e => {
+  } catch (e) {
     console.warn('token error:', e);
-    updatePushToggleState().catch(err => console.warn('updatePushToggleState:', err));
-  });
-}
+  }
 
+  // 4. Тоггл пуша — в фоне
+  updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+}
+  
 // Обработчик кнопки "Войти" на экране входа
 $('#loginBtn').addEventListener('click', () => {
   const staffId = selectedStaffId;
