@@ -3914,6 +3914,8 @@ async function requestPasswordReset() {
     if (modal) modal.classList.remove('app-blur');
   }
 }
+
+  
 function resetStaffPassword(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
@@ -4204,6 +4206,7 @@ if ('serviceWorker' in navigator) {
     }
   } catch (e) {}
 });
+}
 
 // Функция для плавного скрытия сплеша
 function hideSplash() {
