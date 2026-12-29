@@ -3877,23 +3877,43 @@ async function requestPasswordReset() {
 
   // Сотрудник (не-владелец) — запрос владельцам
   const btn = $('#forgotPassBtn');
+  const modal = $('#passwordModal');
   if (btn && btn.disabled) return;
-  if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+
+  const origText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.style.opacity = '0.6';
+    btn.textContent = 'Отправляю…';
+  }
+  if (modal) modal.classList.add('app-blur');
+
   try {
     const { data, error } = await gasCall({ action: 'request_password_reset', staffId, device_id: deviceId });
-    if (error) { toast('Ошибка: ' + error.message, false); if (btn) { btn.disabled = false; btn.style.opacity = ''; } return; }
+    if (error) {
+      toast('Ошибка: ' + error.message, false);
+      if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.textContent = origText; }
+      if (modal) modal.classList.remove('app-blur');
+      return;
+    }
     if (data && data.throttled) toast('Запрос уже отправлен, подождите', true);
     else toast('Запрос отправлен владельцу', true);
     if (btn) {
       btn.textContent = '✓ Отправлено';
-      setTimeout(() => { btn.disabled = false; btn.style.opacity = ''; btn.textContent = 'Забыл 🔑'; }, 60000);
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.textContent = origText || 'Забыл 🔑';
+      }, 60000);
     }
   } catch (e) {
     toast('Ошибка: ' + (e.message || e), false);
-    if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.textContent = origText; }
+    if (modal) modal.classList.remove('app-blur');
+  } finally {
+    if (modal) modal.classList.remove('app-blur');
   }
 }
-
 function resetStaffPassword(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
