@@ -4534,8 +4534,8 @@ function _showTourStep() {
       const el = document.querySelector(step.target);
       if (el) {
         const r = el.getBoundingClientRect();
-        const padX = step.padX != null ? step.padX : 8;
-        const padY = step.padY != null ? step.padY : 8;
+        const padX = step.padX !== null && step.padX !== undefined ? step.padX : 8;
+        const padY = step.padY !== null && step.padY !== undefined ? step.padY : 8;
 
         // Овальная подсветка — по флагу step.highlight === 'pill'
         highlight.className = 'tour-highlight' + (step.highlight === 'pill' ? ' tour-highlight--pill' : '');
