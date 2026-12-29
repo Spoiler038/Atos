@@ -2351,7 +2351,7 @@ async function doLogin(staffId) {
   saveState();
 
     // 3. Токен → save_all → подписка → updatePushToggleState
-  await gasCall({ action: 'generate_token', staffId }).then(async ({ data, error }) => {
+  await gasCall({ action: 'generate_token', staffId, passwordHash: person.password_hash }).then(async ({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
 
@@ -2560,14 +2560,14 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
 
-  // 2. Снимаем device_id локально + синхронно пишем state и pending
-  if (userToLogout) {
-    state.staff.forEach(s => {
-      if (String(s.device_id) === String(deviceId)) s.device_id = '';
-    });
-  }
-  localStorage.setItem(KEY, JSON.stringify(state));
-  localStorage.setItem('horse_crm_pending', 'true');
+ // 2. Снимаем device_id локально + синхронно пишем state и pending
+if (userToLogout) {
+  state.staff.forEach(s => {
+    if (String(s.device_id) === String(deviceId)) s.device_id = '';
+  });
+}
+localStorage.setItem(KEY, JSON.stringify(state));
+localStorage.setItem('horse_crm_pending', 'true');
 
   // 3. Анимация выхода: блюр 1с + затемнение 0.4с
   $('#appScreen').classList.add('app-blur');
@@ -2586,24 +2586,24 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   renderLogin();
 
   // 6. Фоновые запросы — С ТОКЕНОМ, пока он ещё в localStorage
-  if (userToLogout) {
-    (async () => {
-      // 6.1. save_all с токеном — закрепляем отвязку устройства на сервере
-      try {
-        await gasCallPost({
-          action: 'save_all',
-          state: {
-            staff: state.staff,
-            horses: state.horses,
-            manipulations: state.manipulations,
-            lessons: state.lessons,
-            tasks: state.tasks
-          }
-        });
-        localStorage.removeItem('horse_crm_pending');
-      } catch (e) {
-        console.warn('logout save_all:', e);
-      }
+(async () => {
+  try {
+    await gasCallPost({ action: 'save_all', state: {...} });
+    localStorage.removeItem('horse_crm_pending');
+  } catch (e) { console.warn('logout save_all:', e); }
+
+  try {
+    await gasCall({ action: 'delete_push_sub', staffId: userToLogout.staffId, device_id: deviceId });
+  } catch (e) { console.warn('logout delete_push_sub:', e); }
+
+  localStorage.removeItem('horse_crm_jwt');
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch (e) {}
+})();
 
       // 6.2. delete_push_sub — тоже защищённый экшен, токен ещё нужен
       try {
