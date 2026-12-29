@@ -4158,14 +4158,12 @@ if ('serviceWorker' in navigator) {
   }
 });
 
-  navigator.serviceWorker.addEventListener('message', (event) => {
+    navigator.serviceWorker.addEventListener('message', (event) => {
   const msg = event.data || {};
   if (msg.type !== 'NOTIFICATION_CLICK') return;
 
   console.log('👆 Клик по уведомлению', msg.data);
 
-  // Опционально: переключить раздел по event
-  // (event прокидывается в url уведомления как ?e=..., см. ниже)
   if (!currentUser) return;
   const url = (msg.data && msg.data.url) || '';
   try {
@@ -4177,9 +4175,15 @@ if ('serviceWorker' in navigator) {
     if (evt === 'task_done' || evt === 'task_assigned') {
       switchView('tasks');
     }
+    if (evt === 'password_reset_request') {
+      // Владелец кликнул по пушу «Запрос сброса пароля» — открываем Админ
+      if (allowedViews(currentUser.role).includes('admin')) {
+        goToView('admin');
+        refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
+      }
+    }
   } catch (e) {}
 });
-}
 
 // Функция для плавного скрытия сплеша
 function hideSplash() {
