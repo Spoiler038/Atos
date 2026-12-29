@@ -2403,7 +2403,7 @@ $('#loginBtn').addEventListener('click', () => {
     const forgotBtn = $('#forgotPassBtn');
   if (forgotBtn) forgotBtn.style.display = 'none';
 
-  if (person.password_hash && person.password_hash.length < 10) {
+    if (person.reset_code) {
     $('#passwordModalTitle').textContent = 'Сброс пароля';
     $('#passSubmitBtn').textContent = 'Подтвердить';
     $('#loginPassword').placeholder = 'Введите код сброса пароля';
@@ -2464,15 +2464,14 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
   };
 
-   // ---------- ветка 1: режим сброса (короткий код) ----------
-  if (person.password_hash && person.password_hash.length < 10) {
-    if (inputPass !== person.password_hash) {
+    // ---------- ветка 1: режим сброса (код из reset_code) ----------
+  if (person.reset_code && !btn.dataset.resetMode) {
+    if (inputPass !== person.reset_code) {
       toast('Неверный код сброса', false);
       return;
     }
     toast('Код верный! Теперь придумайте новый пароль.', true);
-    // НЕ стираем person.password_hash и НЕ вызываем saveState() —
-    // иначе save_all может уйти с пустым хэшем раньше, чем новый пароль будет введён.
+    delete person.reset_code;   // код больше не нужен
     btn.dataset.resetMode = '1';
     $('#passwordModalTitle').textContent = 'Создайте пароль';
     btn.textContent = 'Сохранить';
@@ -2585,25 +2584,23 @@ localStorage.setItem('horse_crm_pending', 'true');
   // 5. Рендерим вход
   renderLogin();
 
-  // 6. Фоновые запросы — С ТОКЕНОМ, пока он ещё в localStorage
-(async () => {
-  try {
-    await gasCallPost({ action: 'save_all', state: {...} });
-    localStorage.removeItem('horse_crm_pending');
-  } catch (e) { console.warn('logout save_all:', e); }
-
-  try {
-    await gasCall({ action: 'delete_push_sub', staffId: userToLogout.staffId, device_id: deviceId });
-  } catch (e) { console.warn('logout delete_push_sub:', e); }
-
-  localStorage.removeItem('horse_crm_jwt');
-
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) await sub.unsubscribe();
-  } catch (e) {}
-})();
+    // 6. Фоновые запросы — С ТОКЕНОМ, пока он ещё в localStorage
+  if (userToLogout) {
+    (async () => {
+      // 6.1. save_all с токеном — закрепляем отвязку устройства на сервере
+      try {
+        await gasCallPost({
+          action: 'save_all',
+          state: {
+            staff: state.staff,
+            horses: state.horses,
+            manipulations: state.manipulations,
+            lessons: state.lessons,
+            tasks: state.tasks
+          }
+        });
+        localStorage.removeItem('horse_crm_pending');
+      } catch (e) { console.warn('logout save_all:', e); }
 
       // 6.2. delete_push_sub — тоже защищённый экшен, токен ещё нужен
       try {
@@ -2612,9 +2609,7 @@ localStorage.setItem('horse_crm_pending', 'true');
           staffId: userToLogout.staffId,
           device_id: deviceId
         });
-      } catch (e) {
-        console.warn('logout delete_push_sub:', e);
-      }
+      } catch (e) { console.warn('logout delete_push_sub:', e); }
 
       // 6.3. Только теперь удаляем токен
       localStorage.removeItem('horse_crm_jwt');
@@ -3857,8 +3852,10 @@ $('#recoverySubmitBtn').addEventListener('click', async () => {
     if (error || (data && data.error)) { toast('Ошибка: ' + ((error && error.message) || (data && data.error)), false); return; }
     closeRecoveryModal();
     toast('Пароль сброшен. Войдите заново с новым паролем', true);
+        // мягкий вариант: не удаляем KEY, а чистим device_id владельца
+    state.staff.forEach(s => { if (String(s.id) === String(staffId)) s.device_id = ''; });
+    localStorage.setItem(KEY, JSON.stringify(state));
     localStorage.removeItem('horse_crm_jwt');
-    localStorage.removeItem(KEY);
     localStorage.removeItem(KEY_META);
     setTimeout(() => location.reload(), 800);
   } catch (e) {
@@ -3909,13 +3906,15 @@ function resetStaffPassword(staffId) {
   const resetCode = Math.floor(1000 + Math.random() * 9000).toString();
   currentResetCode = resetCode;
 
-  // Сохраняем код как временный пароль
-  person.password_hash = resetCode;
-  person.device_id = ''; // Отвязываем устройство
+  // Код храним в отдельном поле, НЕ в password_hash.
+  // password_hash сбрасываем в '', чтобы вход по старому паролю не работал.
+  person.reset_code = resetCode;
+  person.password_hash = '';
+  person.device_id = '';
 
   saveState();
 
-  // Показываем код Владельцу в модалке
+  // Показываем код владельцу
   $('#resetStaffName').textContent = person.name;
   $('#resetCodeValue').textContent = resetCode;
   $('#resetCodeModal').classList.add('show');
