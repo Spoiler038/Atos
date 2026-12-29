@@ -2253,7 +2253,9 @@ function renderLogin() {
 
   if (!currentUser) {
     const me = staffList.find(s => s.device_id === deviceId);
-    if (me) {
+    // Автовход только если у сотрудника уже нормальный пароль (SHA-256),
+    // а не короткий код сброса. Иначе — обычный экран входа.
+    if (me && me.password_hash && me.password_hash.length >= 10) {
       console.log('🔐 Автовход по device_id:', me.name);
       loginAs(me.id);
       return;
@@ -2315,7 +2317,7 @@ function loginAs(staffId) {
   // Автовход: если токена нет — получаем (иначе все защищённые экшены = «Требуется авторизация»)
   const existingJwt = localStorage.getItem('horse_crm_jwt');
   if (!existingJwt || existingJwt === 'null' || existingJwt === 'undefined') {
-    gasCall({ action: 'generate_token', staffId }).then(({ data, error }) => {
+    gasCall({ action: 'generate_token', staffId, passwordHash: person.password_hash }).then(({ data, error }) => {
       if (!error && data && data.token) {
         localStorage.setItem('horse_crm_jwt', data.token);
         // подписка (если нужно) — опционально
@@ -2348,24 +2350,26 @@ async function doLogin(staffId) {
   // 2. Локальный кеш + дебаунс
   saveState();
 
-  // 3. Токен → save_all → подписка → updatePushToggleState
-  gasCall({ action: 'generate_token', staffId }).then(async ({ data, error }) => {
+    // 3. Токен → save_all → подписка → updatePushToggleState
+  await gasCall({ action: 'generate_token', staffId }).then(async ({ data, error }) => {
     if (!error && data && data.token) {
       localStorage.setItem('horse_crm_jwt', data.token);
 
-      gasCallPost({
-        action: 'save_all',
-        token: data.token,
-        state: {
-          staff: state.staff,
-          horses: state.horses,
-          manipulations: state.manipulations,
-          lessons: state.lessons,
-          tasks: state.tasks
-        }
-      }).catch(e => console.warn('save_all on login:', e));
+      try {
+        await gasCallPost({
+          action: 'save_all',
+          token: data.token,
+          state: {
+            staff: state.staff,
+            horses: state.horses,
+            manipulations: state.manipulations,
+            lessons: state.lessons,
+            tasks: state.tasks
+          }
+        });
+      } catch (e) { console.warn('save_all on login:', e); }
 
-      // Авто-подписка — всегда при granted (для видимых и silent-пушей)
+      // Авто-подписка — всегда при granted
       if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
         try {
           await subscribeToPush();
@@ -2377,7 +2381,6 @@ async function doLogin(staffId) {
       console.warn('generate_token:', error);
     }
 
-    // Один вызов обновления тоггла в конце
     updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
   }).catch(e => {
     console.warn('token error:', e);
@@ -2461,16 +2464,16 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
   };
 
-  // ---------- ветка 1: режим сброса (короткий код) ----------
+   // ---------- ветка 1: режим сброса (короткий код) ----------
   if (person.password_hash && person.password_hash.length < 10) {
     if (inputPass !== person.password_hash) {
       toast('Неверный код сброса', false);
       return;
     }
     toast('Код верный! Теперь придумайте новый пароль.', true);
-    person.password_hash = '';
-    saveState();
-    renderAdmin();
+    // НЕ стираем person.password_hash и НЕ вызываем saveState() —
+    // иначе save_all может уйти с пустым хэшем раньше, чем новый пароль будет введён.
+    btn.dataset.resetMode = '1';
     $('#passwordModalTitle').textContent = 'Создайте пароль';
     btn.textContent = 'Сохранить';
     $('#loginPassword').value = '';
@@ -2478,13 +2481,14 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     return;
   }
 
-  // ---------- ветка 2: создание нового пароля ----------
-  if (!person.password_hash) {
+    // ---------- ветка 2: создание нового пароля ----------
+  if (!person.password_hash || btn.dataset.resetMode === '1') {
     if (inputPass.length < 4) {
       toast('Пароль должен быть не менее 4 символов', false);
       return;
     }
     person.password_hash = await hashPassword(inputPass);
+    delete btn.dataset.resetMode;
     saveState();
     toast('Пароль успешно создан!', true);
 
@@ -2555,44 +2559,36 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   pushSubscribed = null;
   selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
-  localStorage.removeItem('horse_crm_jwt');
 
+  // 2. Снимаем device_id локально + синхронно пишем state и pending
   if (userToLogout) {
-    const person = state.staff.find(s => s.id === userToLogout.staffId);
-    state.staff.forEach(s => { if (String(s.device_id) === String(deviceId)) s.device_id = ''; });
+    state.staff.forEach(s => {
+      if (String(s.device_id) === String(deviceId)) s.device_id = '';
+    });
   }
+  localStorage.setItem(KEY, JSON.stringify(state));
+  localStorage.setItem('horse_crm_pending', 'true');
 
-  // 2. Анимация выхода: блюр 1с + затемнение 0.4с на #appScreen
+  // 3. Анимация выхода: блюр 1с + затемнение 0.4с
   $('#appScreen').classList.add('app-blur');
   await new Promise(r => setTimeout(r, 1000));
   $('#appScreen').classList.add('app-fadeout');
   await new Promise(r => setTimeout(r, 400));
 
-  // 3. Переключаем экран — БЕЗ app-blur на loginScreen
+  // 4. Переключаем экран
   $('#appScreen').style.display = 'none';
   $('#appScreen').classList.remove('app-blur', 'app-fadeout');
   $('#loginScreen').style.display = 'flex';
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
 
-  // 4. Рендерим вход (currentUser уже null → автовход не сработает)
+  // 5. Рендерим вход
   renderLogin();
 
-  // 5. Фоновые запросы — не блокируют UI
+  // 6. Фоновые запросы — С ТОКЕНОМ, пока он ещё в localStorage
   if (userToLogout) {
     (async () => {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        if (sub) await sub.unsubscribe();
-      } catch (e) {}
-
-      gasCall({
-        action: 'delete_push_sub',
-        staffId: userToLogout.staffId,
-        device_id: deviceId
-      });
-
+      // 6.1. save_all с токеном — закрепляем отвязку устройства на сервере
       try {
         await gasCallPost({
           action: 'save_all',
@@ -2604,10 +2600,31 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
             tasks: state.tasks
           }
         });
-      } catch (e) { console.warn('logout save_all:', e); }
+        localStorage.removeItem('horse_crm_pending');
+      } catch (e) {
+        console.warn('logout save_all:', e);
+      }
 
-      localStorage.setItem(KEY, JSON.stringify(state));
-      localStorage.removeItem('horse_crm_pending');
+      // 6.2. delete_push_sub — тоже защищённый экшен, токен ещё нужен
+      try {
+        await gasCall({
+          action: 'delete_push_sub',
+          staffId: userToLogout.staffId,
+          device_id: deviceId
+        });
+      } catch (e) {
+        console.warn('logout delete_push_sub:', e);
+      }
+
+      // 6.3. Только теперь удаляем токен
+      localStorage.removeItem('horse_crm_jwt');
+
+      // 6.4. Отписываемся от push
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) await sub.unsubscribe();
+      } catch (e) {}
     })();
   }
 });
