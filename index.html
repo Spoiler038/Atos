@@ -1808,13 +1808,8 @@ async function loadReminderSetting() {
   try {
     const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
     if (error || !data) return;
-        const m = Number(data.minutes) || 0;
-    if (!_reminderAnimatedOnce) {
-      _reminderAnimatedOnce = true;
-      setReminderUI(m, true);   // первый вход: плавно с «Выкл» на сохранённый
-    } else {
-      setReminderUI(m, false);  // повторный вход: без анимации
-    }
+  const m = Number(data.minutes) || 0;
+    setReminderUI(m, true);   // всегда плавно с «Выкл» на сохранённый
   } catch (e) {
     console.warn('loadReminderSetting:', e);
   }
@@ -1844,7 +1839,7 @@ async function refreshPasswordResets() {
 
 /* ===== Кастомный селект напоминаний (пульт) ===== */
 let _reminderValue = '0'; 
-let _reminderAnimatedOnce = false;
+let _reminderLitTimer = null; 
 
 // Позиционирование ручки и разделителей по фактическим границам кнопок
 function layoutReminderKnob(animate = true) {
@@ -2826,25 +2821,26 @@ function switchView(view) {
       refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
     }
   }
-  if (view === 'settings') {
+    if (view === 'settings') {
     updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
     updateVersionInfo();
-    if (!_reminderAnimatedOnce) {
-      requestAnimationFrame(() => {
-        const seg = $('#reminderSeg');
-        if (!seg) return;
-        seg.querySelectorAll('button').forEach(b => {
-          const isZero = b.dataset.value === '0';
-          b.classList.toggle('active', isZero);
-          b.classList.remove('lit');
-          if (isZero) b.classList.add('lit');
-        });
-        layoutReminderKnob(false);
+
+    // Каждый вход: ручка мгновенно на «Выкл», текст «Выкл» белый.
+    // Дальше loadReminderSetting плавно переедет к сохранённому.
+    requestAnimationFrame(() => {
+      const seg = $('#reminderSeg');
+      if (!seg) return;
+      seg.querySelectorAll('button').forEach(b => {
+        const isZero = b.dataset.value === '0';
+        b.classList.toggle('active', isZero);
+        b.classList.remove('lit');
+        if (isZero) b.classList.add('lit');
       });
-    }
+      layoutReminderKnob(false);
+    });
+
     loadReminderSetting();
   }
-}
 
   function goToView(view) {
   if (!currentUser) return;
