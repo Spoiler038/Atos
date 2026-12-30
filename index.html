@@ -1874,6 +1874,8 @@ function layoutReminderKnob(animate = true) {
   }
 }
 
+let _reminderLitTimer = null;   // объявить рядом с _reminderValue
+
 function setReminderUI(val, animate = false) {
   _reminderValue = String(val);
   const seg = $('#reminderSeg');
@@ -1891,14 +1893,15 @@ function setReminderUI(val, animate = false) {
 
   layoutReminderKnob(animate);
 
-  // Белый текст — синхронно с ручкой: через 400 мс при анимации, сразу без неё
+  if (_reminderLitTimer) clearTimeout(_reminderLitTimer);
   const delay = animate ? 400 : 0;
-  setTimeout(() => {
+  _reminderLitTimer = setTimeout(() => {
     const active = seg.querySelector('button.active');
     if (active) active.classList.add('lit');
+    _reminderLitTimer = null;
   }, delay);
 }
-
+  
 function initReminderSeg() {
   const seg = $('#reminderSeg');
   if (!seg) return;
@@ -2823,11 +2826,9 @@ function switchView(view) {
       refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
     }
   }
-    if (view === 'settings') {
+  if (view === 'settings') {
     updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
     updateVersionInfo();
-    // Первый вход: ручка мгновенно на «Выкл», текст «Выкл» белый.
-    // Дальше loadReminderSetting плавно переедет её к сохранённому.
     if (!_reminderAnimatedOnce) {
       requestAnimationFrame(() => {
         const seg = $('#reminderSeg');
