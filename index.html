@@ -1937,7 +1937,16 @@ async function saveReminderSetting(val) {
   try {
     const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes: Number(val) || 0 });
     if (error) { toast('Ошибка: ' + error.message, false); return; }
-    toast(Number(val) > 0 ? `Напоминания: за ${val} мин` : 'Напоминания отключены', true);
+    const minutes = Number(val) || 0;
+    let msg;
+    if (minutes === 0) {
+      msg = 'Напоминания отключены';
+    } else {
+      // По аналогии с подписями на кнопках: 60 → "1 час", 120 → "2 часа"
+      const labels = { 15: '15 мин', 30: '30 мин', 60: '1 час', 120: '2 часа' };
+      msg = 'Напоминания: за ' + (labels[minutes] || minutes + ' мин');
+    }
+    toast(msg, true);
   } catch (err) {
     toast('Ошибка: ' + (err.message || err), false);
   }
