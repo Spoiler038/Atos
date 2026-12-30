@@ -970,7 +970,7 @@
   transition: color .25s ease;
   white-space: nowrap;
 }
-.reminder-seg button.active {
+.reminder-seg button.active.lit {
   color: #fff8ec;
 }
 .reminder-seg.disabled { opacity: 0.5; pointer-events: none; }
@@ -1286,7 +1286,7 @@
               <button type="button" data-value="60">1 час</button>
               <button type="button" data-value="120">2 часа</button>
             </div>
-            <div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру этой тренировки и всем владельцам (±5 мин).</div>
+            <div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:left;">Пуш придёт тренеру и всем владельцам (погрешность ±5 мин).</div>
           </div>
             <div id="verLine" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
@@ -1808,8 +1808,13 @@ async function loadReminderSetting() {
   try {
     const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
     if (error || !data) return;
-    const m = Number(data.minutes) || 0;
-    setReminderUI(m);
+        const m = Number(data.minutes) || 0;
+    if (!_reminderAnimatedOnce) {
+      _reminderAnimatedOnce = true;
+      setReminderUI(m, true);   // первый вход: плавно с «Выкл» на сохранённый
+    } else {
+      setReminderUI(m, false);  // повторный вход: без анимации
+    }
   } catch (e) {
     console.warn('loadReminderSetting:', e);
   }
@@ -1838,7 +1843,8 @@ async function refreshPasswordResets() {
 }
 
 /* ===== Кастомный селект напоминаний (пульт) ===== */
-let _reminderValue = '0';
+let _reminderValue = '0'; 
+let _reminderAnimatedOnce = false;
 
 // Позиционирование ручки и разделителей по фактическим границам кнопок
 function layoutReminderKnob(animate = true) {
@@ -1868,20 +1874,29 @@ function layoutReminderKnob(animate = true) {
   }
 }
 
-function setReminderUI(val) {
+function setReminderUI(val, animate = false) {
   _reminderValue = String(val);
   const seg = $('#reminderSeg');
   if (!seg) return;
+  const buttons = seg.querySelectorAll('button');
   let matched = false;
-  seg.querySelectorAll('button').forEach(b => {
+
+  buttons.forEach(b => {
     const isSel = b.dataset.value === String(val);
     b.classList.toggle('active', isSel);
+    b.classList.remove('lit');
     if (isSel) matched = true;
   });
-  // Если значение не из списка (например, задано вручную в GAS) — снять подсветку
-  if (!matched) seg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-  // Переставить ручку/разделители под новое активное
-  layoutReminderKnob(true);
+  if (!matched) buttons.forEach(b => b.classList.remove('active'));
+
+  layoutReminderKnob(animate);
+
+  // Белый текст — синхронно с ручкой: через 400 мс при анимации, сразу без неё
+  const delay = animate ? 400 : 0;
+  setTimeout(() => {
+    const active = seg.querySelector('button.active');
+    if (active) active.classList.add('lit');
+  }, delay);
 }
 
 function initReminderSeg() {
@@ -1904,11 +1919,11 @@ function initReminderSeg() {
   }
 
   // Клики
-  buttons.forEach(btn => {
+    buttons.forEach(btn => {
     btn.onclick = () => {
       const val = btn.dataset.value;
       if (val === _reminderValue) return;
-      setReminderUI(val);
+      setReminderUI(val, true);
       saveReminderSetting(val);
     };
   });
@@ -2808,9 +2823,24 @@ function switchView(view) {
       refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
     }
   }
-  if (view === 'settings') {
+    if (view === 'settings') {
     updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
     updateVersionInfo();
+    // Первый вход: ручка мгновенно на «Выкл», текст «Выкл» белый.
+    // Дальше loadReminderSetting плавно переедет её к сохранённому.
+    if (!_reminderAnimatedOnce) {
+      requestAnimationFrame(() => {
+        const seg = $('#reminderSeg');
+        if (!seg) return;
+        seg.querySelectorAll('button').forEach(b => {
+          const isZero = b.dataset.value === '0';
+          b.classList.toggle('active', isZero);
+          b.classList.remove('lit');
+          if (isZero) b.classList.add('lit');
+        });
+        layoutReminderKnob(false);
+      });
+    }
     loadReminderSetting();
   }
 }
