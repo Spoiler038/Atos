@@ -2580,10 +2580,10 @@ $('#passSubmitBtn').addEventListener('click', async () => {
 
     // ---------- ветка 1: режим сброса (код из reset_code) ----------
   if (person.reset_code && !btn.dataset.resetMode) {
-    if (inputPass !== person.reset_code) {
-      toast('Неверный код сброса', false);
-      return;
-    }
+    if (inputPass !== String(person.reset_code || '').trim()) {
+  toast('Неверный код сброса', false);
+  return;
+}
     toast('Код верный! Теперь придумайте новый пароль.', true);
     delete person.reset_code;   // код больше не нужен
     btn.dataset.resetMode = '1';
