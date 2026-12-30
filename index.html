@@ -2584,7 +2584,7 @@ $('#passSubmitBtn').addEventListener('click', async () => {
   toast('Неверный код сброса', false);
   return;
 }
-    toast('Код верный! Теперь придумайте новый пароль.', true);
+    toast('Код верный! Введите новый пароль.', true);
     delete person.reset_code;   // код больше не нужен
     btn.dataset.resetMode = '1';
     $('#passwordModalTitle').textContent = 'Создайте пароль';
