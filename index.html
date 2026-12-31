@@ -1556,6 +1556,7 @@ async function gasCall(params, timeoutMs = 15000) {
         resolve({ data: null, error: new Error(data.error) });
       } else resolve({ data, error: null });
     };
+    
 
     const script = document.createElement('script');
     script.src = GAS_URL + '?callback=' + cbName + '&data=' + encodeURIComponent(encoded);
@@ -2187,7 +2188,7 @@ async function syncFromCloudInBackground() {
     setTimeout(() => setSyncStatus(''), 2000);
   }
 }
-
+  
 // --- Сохранение: мгновенно в кеш, потом дебаунс-отправка в GAS ---
 function saveState() {
   localStorage.setItem(KEY, JSON.stringify(state));
@@ -2201,6 +2202,7 @@ function saveState() {
 
 async function pushToCloud() {
   if (!navigator.onLine) return;
+  if (!localStorage.getItem('horse_crm_jwt')) return;
   if (_savingNow) { // уже идёт отправка — поставим ещё одну после
     _saveTimer = setTimeout(pushToCloud, 1200);
     return;
@@ -2312,7 +2314,7 @@ async function manualSync() {
     setTimeout(() => setSyncStatus(''), 4000);
   }
 }
-
+  
 $('#syncBtn').addEventListener('click', manualSync);
 window.addEventListener('online', () => {
   setSyncStatus('');
@@ -2370,71 +2372,61 @@ let selectedStaffId = null;
 
 /* ===== СЕССИЯ И ПРИНУДИТЕЛЬНЫЙ ВЫХОД ===== */
 
-// staffId из токена — источник истины о том, кто залогинен на ЭТОМ устройстве
+/* ===== СЕССИЯ: токен вместо device_id ===== */
+let _sessionKilled = false;
+
 function sessionStaffIdFromJwt() {
   const t = localStorage.getItem('horse_crm_jwt');
   if (!t || t === 'null' || t === 'undefined') return null;
   try { return String(atob(t).split(':')[0] || '') || null; } catch (e) { return null; }
 }
 
-/* ===== Отзыв сессии на сервере ===== */
-let _sessionKilled = false;
-
 function forceLocalLogout(msg) {
+  const prev = currentUser ? { ...currentUser } : null;
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
   try {
     localStorage.removeItem('horse_crm_jwt');
     localStorage.removeItem('horse_crm_push_cache');
     localStorage.removeItem('horse_crm_pending');
   } catch (e) {}
-  // Снимаем привязку этого устройства локально — иначе автовход вернёт обратно
-  if (state && state.staff) {
-    state.staff.forEach(s => {
-      if (String(s.device_id || '') === String(deviceId)) s.device_id = '';
-    });
-  }
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-
   currentUser = null;
   pushSubscribed = null;
-  selectedStaffId = null;
   loginAttemptId = null;
+  selectedStaffId = null;
   $('#selectedStaffName').textContent = 'Выберите из списка...';
-
-  // Закрываем все модалки, чтобы экран входа не остался под шторкой
   $$('.overlay.show').forEach(o => o.classList.remove('show'));
   unlockScroll();
-
   $('#appScreen').style.display = 'none';
   $('#appScreen').classList.remove('app-blur', 'app-fadeout');
   $('#loginScreen').style.display = 'flex';
   $('#loginScreen').classList.remove('app-blur');
   $('#splashScreen').classList.remove('app-blur');
-
+  // Подставляем сотрудника — после сброса достаточно нажать «Войти»
+  if (prev) {
+    const p = (state.staff || []).find(s => String(s.id) === String(prev.staffId));
+    if (p) {
+      selectedStaffId = p.id;
+      $('#selectedStaffName').textContent = p.name + ' — ' + (ROLES[p.role] ? ROLES[p.role].title : p.role);
+    }
+  }
   renderLogin();
   toast(msg || 'Сессия завершена. Войдите заново', false);
-
-  // Подтягиваем свежие данные — чтобы появился код сброса, если он выдан
-  syncFromCloudInBackground().catch(() => {});
 }
 
-/** Реакция на отказ сервера в авторизации (в т.ч. устаревший epoch) */
+/** Отказ сервера в авторизации (в т.ч. устаревший session_epoch) */
 function handleAuthError(msg) {
-  if (!msg) return;
-  const m = String(msg);
-  if (m !== 'Требуется авторизация' && m !== 'Сессия устарела') return;
-  if (!currentUser) return;                                  // вызов до входа — не наша забота
-  if (!localStorage.getItem('horse_crm_jwt')) return;         // токена нет — это не отзыв сессии
-  if (_sessionKilled) return;                                // не спамим при параллельных запросах
+  if (!msg || String(msg) !== 'Требуется авторизация') return;
+  if (!currentUser) return;
+  if (!localStorage.getItem('horse_crm_jwt')) return;
+  if (_sessionKilled) return;
   _sessionKilled = true;
   setTimeout(() => { _sessionKilled = false; }, 3000);
   forceLocalLogout('Сессия завершена на сервере. Войдите заново');
 }
 
-// После load_all: не сбросил ли владелец наш пароль, пока мы были офлайн
+/** После load_all: не сбросил ли владелец наш пароль, пока мы были офлайн */
 function enforceServerSession() {
   if (!currentUser) return;
-  // есть неотправленные локальные изменения — сервер о них ещё не знает
   if (localStorage.getItem('horse_crm_pending') === 'true') return;
   const me = (state.staff || []).find(s => String(s.id) === String(currentUser.staffId));
   if (!me) { forceLocalLogout('Аккаунт удалён. Войдите заново'); return; }
@@ -2457,12 +2449,9 @@ function renderLogin() {
     if (!me) {
       if (sid) localStorage.removeItem('horse_crm_jwt');   // аккаунт удалён
     } else {
-      // Подставляем сотрудника — после сброса достаточно нажать «Войти»
       selectedStaffId = me.id;
       $('#selectedStaffName').textContent = me.name + ' — ' + (ROLES[me.role] ? ROLES[me.role].title : me.role);
-      const hasReset = String(me.reset_code || '').trim();
-      const hasPass = String(me.password_hash || '').length >= 10;
-      if (!hasReset && hasPass) {
+      if (!String(me.reset_code || '').trim() && String(me.password_hash || '').length >= 10) {
         console.log('🔐 Автовход по токену:', me.name);
         loginAs(me.id);
         return;
@@ -2533,7 +2522,7 @@ async function doLogin(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
 
-  person.device_id = deviceId;   // справочное поле «последнее устройство»
+  person.device_id = deviceId;   // справочное поле, в авторизации не участвует
   pushSubscribed = null;
 
   // Токен запрашиваем параллельно с анимацией — сервер проверяет пароль
@@ -2543,7 +2532,7 @@ async function doLogin(staffId) {
 
   await new Promise(r => setTimeout(r, 2000));
 
-  // Если сервер не подтвердил — НЕ входим (модалка останется открытой)
+  // Сервер не подтвердил — НЕ входим, модалка останется открытой
   if (navigator.onLine) {
     const tok = await tokenPromise;
     if (!tok || tok.error || !tok.data || !tok.data.token) {
@@ -2751,11 +2740,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#selectedStaffName').textContent = 'Выберите из списка...';
   localStorage.removeItem('horse_crm_jwt');   // сессия закрыта сразу → автовхода не будет
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
-  if (userToLogout) {
-    const me = state.staff.find(s => String(s.id) === String(userToLogout.staffId));
-    if (me) me.device_id = '';
-  }
-  localStorage.setItem(KEY, JSON.stringify(state));
+  localStorage.removeItem('horse_crm_pending');
 
   $('#appScreen').classList.add('app-blur');
   await new Promise(r => setTimeout(r, 1000));
@@ -2768,8 +2753,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
   $('#splashScreen').classList.remove('app-blur');
   renderLogin();
 
-  // Только отписка. save_all не нужен: привязка устройства больше не влияет на вход,
-  // а сессии других устройств этого сотрудника остаются живы.
+  // Выход локальный: другие устройства этого сотрудника продолжают работать
   if (userToLogout && token) {
     (async () => {
       try {
@@ -2788,6 +2772,7 @@ $('#logoutConfirmBtn').addEventListener('click', async () => {
     })();
   }
 });
+  
 function allowedViews(role) {
   if (role === 'owner') return ['schedule', 'tasks', 'horses', 'admin', 'settings'];
   if (role === 'trainer') return ['schedule', 'tasks', 'horses', 'settings'];
@@ -4031,7 +4016,7 @@ $('#recoverySubmitBtn').addEventListener('click', async () => {
     if (error || (data && data.error)) { toast('Ошибка: ' + ((error && error.message) || (data && data.error)), false); return; }
     closeRecoveryModal();
     const me = state.staff.find(s => String(s.id) === String(staffId));
-    if (me) { me.password_hash = ''; me.reset_code = ''; me.device_id = ''; }
+    if (me) { me.password_hash = ''; me.reset_code = ''; }
     localStorage.setItem(KEY, JSON.stringify(state));
     forceLocalLogout('Пароль сброшен. Задайте новый пароль');
     syncFromCloudInBackground().catch(() => {});
@@ -4111,10 +4096,9 @@ async function resetStaffPassword(staffId) {
       return;
     }
     currentResetCode = String(data.reset_code);
-    // Сервер уже всё записал и разослал force_logout — зеркалим локально, БЕЗ saveState
+    // Сервер уже записал код, очистил пароль и разослал force_logout — зеркалим локально
     person.reset_code = currentResetCode;
     person.password_hash = '';
-    person.device_id = '';
     localStorage.setItem(KEY, JSON.stringify(state));
     writeMeta({ version: Number(data.version) || 0, lastSync: Date.now() });
 
@@ -4131,7 +4115,7 @@ async function resetStaffPassword(staffId) {
     toast('Ошибка: ' + (e.message || e), false);
   }
 }
-
+  
 // Копирование кода по клику на цифры
 $('#resetCodeValue').addEventListener('click', async () => {
   const code = $('#resetCodeValue').textContent;
@@ -4326,9 +4310,8 @@ if ('serviceWorker' in navigator) {
   if (msg.type !== 'PUSH_RECEIVED') return;
 
   // Принудительный выход (сброс пароля владельца) — очистить и выйти
-    if (msg.event === 'force_logout') {
+      if (msg.event === 'force_logout') {
     forceLocalLogout('Владелец сбросил ваш пароль. Войдите заново');
-    // Подтягиваем свежие данные, чтобы поле «код сброса» появилось на экране входа
     try {
       const { data: fresh } = await gasCall({ action: 'load_all' });
       if (fresh) {
