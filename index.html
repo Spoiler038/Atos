@@ -2177,6 +2177,7 @@ async function syncFromCloudInBackground() {
         localStorage.setItem(KEY, JSON.stringify(normalized));
         writeMeta({ version: cloudVersion, lastSync: Date.now() });
         state = normalized;
+        markAllCollectionsSynced();
         enforceServerSession();
         if (typeof renderAllAfterSync === 'function') renderAllAfterSync();
       }
@@ -2188,6 +2189,55 @@ async function syncFromCloudInBackground() {
   } finally {
     setTimeout(() => setSyncStatus(''), 2000);
   }
+}
+
+/* ===== ОТПРАВКА ТОЛЬКО ИЗМЕНЁННЫХ КОЛЛЕКЦИЙ ===== */
+const KEY_SIG = 'horse_crm_sent_sig';
+
+function readSentSig() {
+  try { return JSON.parse(localStorage.getItem(KEY_SIG) || '{}'); } catch (e) { return {}; }
+}
+function writeSentSig(s) { localStorage.setItem(KEY_SIG, JSON.stringify(s)); }
+
+// Дешёвый отпечаток коллекции (длина + FNV-1a) — не храним большие строки
+function collectionSig(obj) {
+  const s = JSON.stringify(obj == null ? null : obj);
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return s.length + ':' + h;
+}
+
+function allCollections() {
+  return {
+    staff: state.staff,
+    horses: state.horses,
+    manipulations: state.manipulations,
+    lessons: state.lessons,
+    tasks: state.tasks
+  };
+}
+
+/** Собирает state только из изменившихся коллекций. forceKeys — послать принудительно. */
+function buildSaveState(forceKeys = []) {
+  const sig = readSentSig();
+  const all = allCollections();
+  const out = {};
+  for (const k in all) {
+    if (forceKeys.includes(k) || collectionSig(all[k]) !== sig[k]) out[k] = all[k];
+  }
+  return out;
+}
+
+/** После успешной отправки фиксируем, что совпадает с сервером */
+function markCollectionsSent(sent) {
+  const sig = readSentSig();
+  for (const k in sent) sig[k] = collectionSig(sent[k]);
+  writeSentSig(sig);
+}
+
+/** После load_all сервер = истина по всем коллекциям */
+function markAllCollectionsSynced() {
+  markCollectionsSent(allCollections());
 }
   
 // --- Сохранение: мгновенно в кеш, потом дебаунс-отправка в GAS ---
@@ -2203,39 +2253,27 @@ function saveState() {
 
 async function pushToCloud() {
   if (!navigator.onLine) return;
-  if (!localStorage.getItem('horse_crm_jwt')) return;
-  if (_savingNow) { // уже идёт отправка — поставим ещё одну после
-    _saveTimer = setTimeout(pushToCloud, 1200);
+  if (_savingNow) { _saveTimer = setTimeout(pushToCloud, 1200); return; }
+
+  const partial = buildSaveState();
+  if (!Object.keys(partial).length) {
+    localStorage.removeItem('horse_crm_pending');   // нечего отправлять
     return;
   }
+
   _savingNow = true;
   setSyncStatus('syncing');
   try {
-    const payload = {
-      action: 'save_all',
-      state: {
-        staff: state.staff,
-        horses: state.horses,
-        manipulations: state.manipulations,
-        lessons: state.lessons,
-        tasks: state.tasks
-      }
-    };
-    const { data, error } = await gasCallPost(payload, 45000);
+    const { data, error } = await gasCallPost({ action: 'save_all', state: partial }, 45000);
     if (error) throw error;
     if (data && data.version) {
       writeMeta({ version: data.version, lastSync: Date.now() });
-      localStorage.removeItem('horse_crm_pending'); // Успешно отправили
+      markCollectionsSent(partial);
+      localStorage.removeItem('horse_crm_pending');
     }
-      } catch (e) {
+  } catch (e) {
     console.error('Ошибка синхронизации:', e);
-    if (e.message === 'timeout') {
-      // Скорее всего, данные записались, просто не дождались ответа
-      console.log('⏳ Таймаут, но данные могли записаться');
-      // Не ставим pending, чтобы избежать дублирования
-    } else {
-      localStorage.setItem('horse_crm_pending', 'true');
-    }
+    if (e.message !== 'timeout') localStorage.setItem('horse_crm_pending', 'true');
   } finally {
     _savingNow = false;
     setSyncStatus('synced');
@@ -2288,22 +2326,20 @@ async function manualSync() {
       localStorage.setItem(KEY, JSON.stringify(normalized));
       writeMeta({ version: cloudVersion, lastSync: Date.now() });
       state = normalized;
+      markAllCollectionsSynced();
       enforceServerSession();
       renderAllAfterSync();
       toast('Данные обновлены', true);
-    } else {
-      const { data, error } = await gasCallPost({
-        action: 'save_all',
-        state: {
-          staff: state.staff, horses: state.horses,
-          manipulations: state.manipulations,
-          lessons: state.lessons, tasks: state.tasks
+      } else {
+      const partial = buildSaveState();
+      if (Object.keys(partial).length) {
+        const { data, error } = await gasCallPost({ action: 'save_all', state: partial }, 20000);
+        if (error) throw error;
+        if (data && data.version) {
+          writeMeta({ version: data.version, lastSync: Date.now() });
+          markCollectionsSent(partial);
+          localStorage.removeItem('horse_crm_pending');
         }
-      }, 20000);
-      if (error) throw error;
-      if (data && data.version) {
-        writeMeta({ version: data.version, lastSync: Date.now() });
-        localStorage.removeItem('horse_crm_pending');
       }
       toast('Данные обновлены', true);
     }
@@ -3321,18 +3357,15 @@ const updateTrainerSelect = initCustomSelect('customTrainerSelect', 'customTrain
 
       if (changed) {
         if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
-        try {
-          await gasCallPost({
-            action: 'save_all',
-            state: {
-              staff: state.staff,
-              horses: state.horses,
-              manipulations: state.manipulations,
-              lessons: state.lessons,
-              tasks: state.tasks
-            }
-          }, 15000);
-        } catch (e) { console.warn('save_all before notify:', e); }
+       try {
+  const partial = buildSaveState(['lessons', 'tasks']);
+  const { data: d } = await gasCallPost({ action: 'save_all', state: partial }, 15000);
+  if (d && d.version) {
+    writeMeta({ version: d.version, lastSync: Date.now() });
+    markCollectionsSent(partial);
+    localStorage.removeItem('horse_crm_pending');
+  }
+} catch (e) { console.warn('save_all before notify:', e); }
 
         const dateStr = date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '';
         gasCall({
@@ -3423,17 +3456,14 @@ $('#deleteLessonConfirm').addEventListener('click', async () => {
   // Сначала сохраняем на сервер, потом уведомляем
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
   try {
-    await gasCallPost({
-      action: 'save_all',
-      state: {
-        staff: state.staff,
-        horses: state.horses,
-        manipulations: state.manipulations,
-        lessons: state.lessons,
-        tasks: state.tasks
-      }
-    }, 15000);
-  } catch (e) { console.warn('save_all before notify (delete):', e); }
+  const partial = buildSaveState(['lessons', 'tasks']);
+  const { data: d } = await gasCallPost({ action: 'save_all', state: partial }, 15000);
+  if (d && d.version) {
+    writeMeta({ version: d.version, lastSync: Date.now() });
+    markCollectionsSent(partial);
+    localStorage.removeItem('horse_crm_pending');
+  }
+} catch (e) { console.warn('save_all before notify (delete):', e); }
 
   try {
     await gasCall({ action: 'notify_lesson_deleted', lessonId: idToDelete, trainerId: trainerId });
@@ -3617,17 +3647,14 @@ function renderTasks() {
       (async () => {
         if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
         try {
-          await gasCallPost({
-            action: 'save_all',
-            state: {
-              staff: state.staff,
-              horses: state.horses,
-              manipulations: state.manipulations,
-              lessons: state.lessons,
-              tasks: state.tasks
-            }
-          }, 15000);
-        } catch (err) { console.warn('save_all before notify (task):', err); }
+  const partial = buildSaveState(['tasks']);
+  const { data: d } = await gasCallPost({ action: 'save_all', state: partial }, 15000);
+  if (d && d.version) {
+    writeMeta({ version: d.version, lastSync: Date.now() });
+    markCollectionsSent(partial);
+    localStorage.removeItem('horse_crm_pending');
+  }
+} catch (err) { console.warn('save_all before notify (task):', err); }
 
         if (wasDone) {
           gasCall({
@@ -3730,15 +3757,14 @@ function assignStaffToTask(staffId) {
     (async () => {
       if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
       try {
-        await gasCallPost({
-          action: 'save_all',
-          state: {
-            staff: state.staff, horses: state.horses,
-            manipulations: state.manipulations,
-            lessons: state.lessons, tasks: state.tasks
-          }
-        }, 15000);
-      } catch (e) { console.warn('save_all before notify (assign):', e); }
+  const partial = buildSaveState(['tasks']);
+  const { data: d } = await gasCallPost({ action: 'save_all', state: partial }, 15000);
+  if (d && d.version) {
+    writeMeta({ version: d.version, lastSync: Date.now() });
+    markCollectionsSent(partial);
+    localStorage.removeItem('horse_crm_pending');
+  }
+} catch (e) { console.warn('save_all before notify (assign):', e); }
 
       if (autoAssignedTasks.length > 0) {
         const allTasks = [t, ...autoAssignedTasks];
