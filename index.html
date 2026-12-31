@@ -2707,7 +2707,6 @@ if (storedResetCode && !btn.dataset.resetMode) {
     }
     person.password_hash = await hashPassword(inputPass);
     delete btn.dataset.resetMode;
-    saveState();
     toast('Пароль успешно создан!', true);
 
     // модалку НЕ закрываем — она закроется после doLogin
