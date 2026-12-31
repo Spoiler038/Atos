@@ -1678,6 +1678,14 @@ async function checkAppVersion() {
 }
 
   const KEY_PUSH = 'horse_crm_push_cache';
+  const KEY_REMINDER = 'horse_crm_reminder_cache';
+
+function readReminderCache() {
+  try { return Number(localStorage.getItem(KEY_REMINDER) || 0); } catch (e) { return 0; }
+}
+function writeReminderCache(minutes) {
+  localStorage.setItem(KEY_REMINDER, String(minutes));
+}
 
 function readPushCache() {
   try { return JSON.parse(localStorage.getItem(KEY_PUSH) || '{}'); } catch (e) { return {}; }
@@ -1815,16 +1823,25 @@ async function loadReminderSetting() {
   const seg = $('#reminderSeg');
   if (seg) seg.classList.toggle('disabled', !pushOn);
 
+  // Мгновенно показываем значение из кеша (без анимации)
+  const cached = readReminderCache();
+  setReminderUI(cached, false);
+
+  // В фоне загружаем актуальное значение из GAS
   try {
     const { data, error } = await gasCall({ action: 'get_reminder_settings' }, 5000);
     if (error || !data) return;
-  const m = Number(data.minutes) || 0;
-    setReminderUI(m, true);   // всегда плавно с «Выкл» на сохранённый
+    const m = Number(data.minutes) || 0;
+    writeReminderCache(m); // обновляем кеш
+    
+    // Анимация только если значение изменилось
+    if (m !== cached) {
+      setReminderUI(m, true);
+    }
   } catch (e) {
     console.warn('loadReminderSetting:', e);
   }
 }
-
 window._passwordResets = new Set();
 
 async function refreshPasswordResets() {
@@ -1944,15 +1961,21 @@ initReminderSeg();
 
 async function saveReminderSetting(val) {
   if (!currentUser || currentUser.role !== 'owner') return;
+  const minutes = Number(val) || 0;
+  
+  // Мгновенно обновляем кеш (для мгновенной реакции UI)
+  writeReminderCache(minutes);
+  
   try {
-    const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes: Number(val) || 0 });
-    if (error) { toast('Ошибка: ' + error.message, false); return; }
-    const minutes = Number(val) || 0;
+    const { data, error } = await gasCall({ action: 'save_reminder_settings', minutes });
+    if (error) { 
+      toast('Ошибка: ' + error.message, false); 
+      return; 
+    }
     let msg;
     if (minutes === 0) {
       msg = 'Напоминания отключены';
     } else {
-      // По аналогии с подписями на кнопках: 60 → "1 час", 120 → "2 часа"
       const labels = { 15: '15 мин', 30: '30 мин', 60: '1 час', 120: '2 часа' };
       msg = 'Напоминания: за ' + (labels[minutes] || minutes + ' мин');
     }
@@ -2900,26 +2923,11 @@ function switchView(view) {
       refreshPasswordResets().catch(e => console.warn('refreshPasswordResets:', e));
     }
   }
-    if (view === 'settings') {
-    updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
-    updateVersionInfo();
-
-    // Каждый вход: ручка мгновенно на «Выкл», текст «Выкл» белый.
-    // Дальше loadReminderSetting плавно переедет к сохранённому.
-    requestAnimationFrame(() => {
-      const seg = $('#reminderSeg');
-      if (!seg) return;
-      seg.querySelectorAll('button').forEach(b => {
-        const isZero = b.dataset.value === '0';
-        b.classList.toggle('active', isZero);
-        b.classList.remove('lit');
-        if (isZero) b.classList.add('lit');
-      });
-      layoutReminderKnob(false);
-    });
-
-    loadReminderSetting();
-  }
+   if (view === 'settings') {
+  updatePushToggleState().catch(e => console.warn('updatePushToggleState:', e));
+  updateVersionInfo();
+  loadReminderSetting();
+}
 }
   
   function goToView(view) {
