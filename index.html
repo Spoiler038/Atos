@@ -3877,13 +3877,23 @@ function renderAdmin() {
   $('#staffAdminList').innerHTML = state.staff.map(s => {
     const pending = window._passwordResets && window._passwordResets.has(String(s.id));
     const isOwner = s.role === 'owner';
-    const actionBtn = isOwner
-      ? `<button class="btn small ghost" onclick="openRecoveryModal('set')" style="font-size:10px; padding: 2px 6px;">🔑 Слово</button>`
-      : `<button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;${pending ? ' color:#fbbf24; border-color:#b45309;' : ''}">${pending ? '⚠️ Сброс' : 'Сброс 🔐'}</button>`;
+    
+    let actionHtml = '';
+    if (isOwner) {
+      actionHtml = `<button class="btn small ghost" onclick="openRecoveryModal('set')" style="font-size:10px; padding: 2px 6px;">🔑 Слово</button>`;
+    } else {
+      // Если код есть, показываем его жирным шрифтом и цветом акцента левее кнопки
+      const codeDisplay = s.reset_code 
+        ? `<span style="font-size:13px; color:var(--accent-2); font-weight:700; letter-spacing:1px; margin-right:8px;">${s.reset_code}</span>` 
+        : '';
+      
+      actionHtml = `${codeDisplay}<button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;${pending ? ' color:#fbbf24; border-color:#b45309;' : ''}">${pending ? '⚠️ Сброс' : 'Сброс 🔐'}</button>`;
+    }
+
     return `
     <div class="staff-row">
       <span class="name">${s.name}</span>
-      ${actionBtn}
+      ${actionHtml}
       <button class="badge" data-role-staff="${s.id}" style="min-width: 80px; text-align: center;">${ROLES[s.role] ? ROLES[s.role].title : s.role}</button>
       <button class="btn small ghost" data-del-staff="${s.id}">✕</button>
     </div>`;
@@ -4108,37 +4118,54 @@ async function requestPasswordReset() {
 }
 
   
-async function resetStaffPassword(staffId) {
+function resetStaffPassword(staffId) {
   const person = state.staff.find(s => s.id === staffId);
   if (!person) return;
-  if (!navigator.onLine) {
-    toast('Нет сети — сброс пароля требует связи с сервером', false);
-    return;
-  }
-  try {
-    const { data, error } = await gasCall({ action: 'reset_staff_password', staffId });
-    if (error || !data || !data.reset_code) {
-      toast('Ошибка: ' + ((error && error.message) || 'нет ответа сервера'), false);
-      return;
-    }
-    currentResetCode = String(data.reset_code);
-    // Сервер уже записал код, очистил пароль и разослал force_logout — зеркалим локально
-    person.reset_code = currentResetCode;
-    person.password_hash = '';
-    localStorage.setItem(KEY, JSON.stringify(state));
-    writeMeta({ version: Number(data.version) || 0, lastSync: Date.now() });
 
-    $('#resetStaffName').textContent = person.name;
-    $('#resetCodeValue').textContent = currentResetCode;
-    $('#resetCodeModal').classList.add('show');
-    lockScroll();
+  // 1. Мгновенно генерируем код локально
+  const resetCode = Math.floor(1000 + Math.random() * 9000).toString();
+  currentResetCode = resetCode;
 
+  // 2. Мгновенно обновляем локальное состояние
+  person.reset_code = resetCode;
+  person.password_hash = '';
+  person.device_id = '';
+  localStorage.setItem(KEY, JSON.stringify(state));
+
+  // 3. Мгновенно показываем модалку и обновляем список (чтобы код появился и там)
+  $('#resetStaffName').textContent = person.name;
+  $('#resetCodeValue').textContent = resetCode;
+  $('#resetCodeModal').classList.add('show');
+  lockScroll();
+  renderAdmin();
+
+  // 4. Фоновая синхронизация с сервером (не блокируем UI!)
+  if (navigator.onLine) {
+    // Передаем наш код на сервер, чтобы он записал именно его
+    gasCall({
+      action: 'reset_staff_password',
+      staffId: staffId,
+      reset_code: resetCode 
+    }).then(({ data, error }) => {
+      if (error || !data) {
+        console.warn('Фоновая синхронизация сброса не удалась:', error);
+        // Локально код уже работает, при следующем save_all он уйдет на сервер
+      } else {
+        // Сервер подтвердил, обновляем версию данных
+        writeMeta({ version: Number(data.version) || 0, lastSync: Date.now() });
+      }
+    }).catch(e => console.warn('reset_staff_password background error:', e));
+
+    // Снимаем флаг запроса
     gasCall({ action: 'resolve_password_reset', staffId })
       .catch(e => console.warn('resolve_password_reset:', e));
-    if (window._passwordResets) window._passwordResets.delete(String(staffId));
-    renderAdmin();
-  } catch (e) {
-    toast('Ошибка: ' + (e.message || e), false);
+    
+    if (window._passwordResets) {
+      window._passwordResets.delete(String(staffId));
+    }
+  } else {
+    // Офлайн: код сохранен локально, уйдет при появлении сети
+    localStorage.setItem('horse_crm_pending', 'true');
   }
 }
   
