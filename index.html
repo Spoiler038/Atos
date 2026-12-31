@@ -2715,6 +2715,7 @@ if (storedResetCode && !btn.dataset.resetMode) {
       await doLogin(loginAttemptId);
       $('#passwordModal').classList.remove('show');   // закрываем после успеха
       unlockScroll();
+      gasCall({ action: 'notify_password_set' }).catch(e => console.warn('notify_password_set:', e));
     } catch (e) {
       console.error('doLogin error:', e);
       toast('Ошибка входа: ' + (e.message || e), false);
@@ -3887,7 +3888,7 @@ function renderAdmin() {
         ? `<span style="font-size:13px; color:var(--accent-2); font-weight:700; letter-spacing:1px; margin-right:8px;">${s.reset_code}</span>` 
         : '';
       
-      actionHtml = `${codeDisplay}<button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;${pending ? ' color:#fbbf24; border-color:#b45309;' : ''}">${pending ? '⚠️ Сброс' : 'Сброс 🔐'}</button>`;
+      actionHtml = `<div style="display:flex;align-items:center;gap:4px;">${codeDisplay}<button class="btn small ghost" onclick="resetStaffPassword('${s.id}')" style="font-size:10px; padding: 2px 6px;${pending ? ' color:#fbbf24; border-color:#b45309;' : ''}">${pending ? '⚠️ Сброс' : 'Сброс 🔐'}</button></div>`;
     }
 
     return `
@@ -4394,6 +4395,22 @@ if ('serviceWorker' in navigator) {
         }
       } catch (e) {}
     }
+
+    // Код сброшен сотрудником — обновить админку, чтобы скрыть код
+if (msg.event === 'password_set') {
+  try {
+    const { data: fresh } = await gasCall({ action: 'load_all' });
+    if (fresh) {
+      state = normalizeState(fresh);
+      localStorage.setItem(KEY, JSON.stringify(state));
+      writeMeta({ version: fresh.version || 0, lastSync: Date.now() });
+      if (currentUser && currentUser.role === 'owner') {
+        const adminView = document.getElementById('viewAdmin');
+        if (adminView && adminView.classList.contains('active')) renderAdmin();
+      }
+    }
+  } catch (e) {}
+}
 
     // 3. Перерисовка текущего экрана (если пользователь всё ещё в системе)
     if (currentUser) {
