@@ -1703,13 +1703,8 @@ async function loadState() {
   syncFromCloudInBackground();
 
   if (local) {
-    local.manipulations = local.manipulations || { pre: [], post: [] };
-    local.lessons = local.lessons || [];
-    local.tasks = local.tasks || [];
-    local.staff = local.staff || [];
-    local.horses = local.horses || [];
-    return local;
-  }
+  return normalizeState(local);
+}
 
   // 3) Кеша нет — пробуем сразу из GAS (первый запуск)
   try {
@@ -1733,6 +1728,14 @@ function normalizeState(s) {
   s.horses = s.horses || [];
   s.staff.forEach(p => {
     if (p.push_enabled === undefined) p.push_enabled = true;
+    // Sheets отдаёт код числом — приводим к строке, иначе строгое сравнение не сработает
+    if (p.reset_code !== undefined && p.reset_code !== null) {
+      p.reset_code = String(p.reset_code).trim();
+    }
+    if (p.password_hash !== undefined && p.password_hash !== null) {
+      p.password_hash = String(p.password_hash).trim();
+    }
+    if (p.device_id === undefined || p.device_id === null) p.device_id = '';
   });
   return s;
 }
@@ -2517,7 +2520,7 @@ $('#loginBtn').addEventListener('click', () => {
     const forgotBtn = $('#forgotPassBtn');
   if (forgotBtn) forgotBtn.style.display = 'none';
 
-    if (person.reset_code) {
+    if (String(person.reset_code == null ? '' : person.reset_code).trim()) {
     $('#passwordModalTitle').textContent = 'Сброс пароля';
     $('#passSubmitBtn').textContent = 'Подтвердить';
     $('#loginPassword').placeholder = 'Введите код сброса пароля';
@@ -2578,21 +2581,22 @@ $('#passSubmitBtn').addEventListener('click', async () => {
     }
   };
 
-    // ---------- ветка 1: режим сброса (код из reset_code) ----------
-  if (person.reset_code && !btn.dataset.resetMode) {
-    if (inputPass !== String(person.reset_code || '').trim()) {
-  toast('Неверный код сброса', false);
-  return;
-}
-    toast('Код верный! Введите новый пароль.', true);
-    delete person.reset_code;   // код больше не нужен
-    btn.dataset.resetMode = '1';
-    $('#passwordModalTitle').textContent = 'Создайте пароль';
-    btn.textContent = 'Сохранить';
-    $('#loginPassword').value = '';
-    $('#loginPassword').placeholder = 'Придумайте пароль (мин. 4 символа)';
+   // ---------- ветка 1: режим сброса (код из reset_code) ----------
+const storedResetCode = String(person.reset_code == null ? '' : person.reset_code).trim();
+if (storedResetCode && !btn.dataset.resetMode) {
+  if (inputPass !== storedResetCode) {
+    toast('Неверный код сброса', false);
     return;
   }
+  toast('Код верный! Теперь придумайте новый пароль.', true);
+  delete person.reset_code;
+  btn.dataset.resetMode = '1';
+  $('#passwordModalTitle').textContent = 'Создайте пароль';
+  btn.textContent = 'Сохранить';
+  $('#loginPassword').value = '';
+  $('#loginPassword').placeholder = 'Придумайте пароль (мин. 4 символа)';
+  return;
+}
 
     // ---------- ветка 2: создание нового пароля ----------
   if (!person.password_hash || btn.dataset.resetMode === '1') {
