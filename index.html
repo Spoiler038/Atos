@@ -2336,14 +2336,15 @@ async function saveSplashCrop() {
   saveBtn.innerHTML = '<span class="hourglass">⏳</span> Сохранение...';
 
   try {
-    const ratio = st.targetW / st.frameW; // 6.5
+       const ratio = st.targetW / st.frameW; // 6.5
 
-    // В целевых координатах: картинка нарисована размером (dispW * userScale * ratio)
-    // со смещением (-offsetX * ratio, -offsetY * ratio) относительно (0,0) целевого холста.
+    // В целевых координатах: картинка размером (dispW * userScale * ratio),
+    // смещение = offsetX/offsetY * ratio (БЕЗ минуса — offset уже отрицательный,
+    // когда картинка сдвинута влево/вверх относительно рамки).
     const drawW = st.dispW * st.userScale * ratio;
     const drawH = st.dispH * st.userScale * ratio;
-    const drawX = -st.offsetX * ratio;
-    const drawY = -st.offsetY * ratio;
+    const drawX = st.offsetX * ratio;
+    const drawY = st.offsetY * ratio;
 
     const canvas = document.createElement('canvas');
     canvas.width = st.targetW;
