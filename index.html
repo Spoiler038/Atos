@@ -1501,12 +1501,13 @@
         <img id="splashCropImg" src="" alt="Кадрирование" style="position: absolute; left: 0; top: 0; will-change: transform; user-select: none; -webkit-user-drag: none; pointer-events: none;" />
       </div>
 
-      <!-- Кнопки зума -->
-      <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
-        <button type="button" id="splashCropZoomOut" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Уменьшить">−</button>
-        <span id="splashCropZoomLabel" style="font-size: 13px; color: var(--muted); min-width: 56px; text-align: center;">100%</span>
-        <button type="button" id="splashCropZoomIn" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Увеличить">+</button>
-      </div>
+          <!-- Кнопки зума + сброс -->
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
+      <button type="button" id="splashCropZoomOut" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Уменьшить">−</button>
+      <span id="splashCropZoomLabel" style="font-size: 13px; color: var(--muted); min-width: 56px; text-align: center;">100%</span>
+      <button type="button" id="splashCropZoomIn" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Увеличить">+</button>
+      <button type="button" id="splashCropReset" class="btn small ghost" style="height: 40px; padding: 0 12px; font-size: 13px; display: flex; align-items: center; justify-content: center;" aria-label="Сбросить кадрирование">↺</button>
+    </div>
 
       <div class="sheet-actions">
         <button class="btn ghost" id="splashCropCancel">Отмена</button>
@@ -2174,11 +2175,24 @@ function setSplashZoom(newScale) {
   updateSplashZoomLabel();
 }
 
+// Сброс кадрирования: зум 1×, центрирование (cover)
+function resetSplashCrop() {
+  const st = _splashCropState;
+  if (!st.img) return;
+  st.userScale = 1;
+  st.offsetX = (st.frameW - st.dispW) / 2;
+  st.offsetY = (st.frameH - st.dispH) / 2;
+  clampSplashCrop();
+  applySplashCropTransform();
+  updateSplashZoomLabel();
+}
+  
 function updateSplashZoomLabel() {
   const lbl = document.getElementById('splashCropZoomLabel');
   if (lbl) lbl.textContent = Math.round(_splashCropState.userScale * 100) + '%';
 }
 
+// Перетаскивание + pinch + wheel + кнопки
 // Перетаскивание + pinch + wheel + кнопки
 function initSplashCropDrag() {
   const frame = document.getElementById('splashCropFrame');
@@ -2229,13 +2243,15 @@ function initSplashCropDrag() {
 
   frame.addEventListener('touchend', (e) => {
     if (e.touches.length === 0) {
+      // все пальцы оторваны — конец жеста
       st.drag = null;
       st.pinch = null;
       frame.style.cursor = 'grab';
     } else if (e.touches.length === 1) {
-      // остался один палец после pinch — начинаем drag с него
+      // один палец остался (после pinch) — НЕ начинаем drag с него,
+      // чтобы не было скачка/сброса зума. Просто ждём полного отпускания.
       st.pinch = null;
-      start(e.touches[0].clientX, e.touches[0].clientY);
+      st.drag = null;
     }
   });
   frame.addEventListener('touchcancel', () => {
@@ -2259,11 +2275,13 @@ function initSplashCropDrag() {
     setSplashZoom(st.userScale * factor);
   }, { passive: false });
 
-  // ---- Кнопки − / + ----
+  // ---- Кнопки − / + / Сброс ----
   const btnOut = document.getElementById('splashCropZoomOut');
   const btnIn = document.getElementById('splashCropZoomIn');
+  const btnReset = document.getElementById('splashCropReset');
   if (btnOut) btnOut.onclick = () => setSplashZoom(st.userScale - SPLASH_ZOOM_STEP);
   if (btnIn) btnIn.onclick = () => setSplashZoom(st.userScale + SPLASH_ZOOM_STEP);
+  if (btnReset) btnReset.onclick = () => resetSplashCrop();
 
   // Двойной тап/клик — сброс зума к 1
   let lastTap = 0;
