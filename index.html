@@ -2369,11 +2369,13 @@ async function saveSplashCrop() {
       throw new Error((error && error.message) || (data && data.error) || 'Ошибка загрузки');
     }
 
-    const img = document.getElementById('splashPreviewImg');
+        const img = document.getElementById('splashPreviewImg');
     if (img) img.src = data.url;
+    localStorage.setItem('horse_crm_splash_url', data.url);   // ← добавить
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
     }
+    
 
     toast('Сплеш обновлён', true);
     closeSplashCrop();
@@ -2468,7 +2470,7 @@ async function applySplashFromServer() {
       }
     }
 
-    // SW обновляем только если URL изменился
+    // SW обновляем только если URL изменился (не дёргаем кеш зря)
     if (prev !== url && navigator.serviceWorker && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url });
     }
@@ -2502,6 +2504,7 @@ function initSplashControls() {
       }
       const img = $('#splashPreviewImg');
       if (img) img.src = 'icons/splash.png';
+      localStorage.removeItem('horse_crm_splash_url');
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ action: 'RESET_SPLASH' });
       }
