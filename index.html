@@ -1287,6 +1287,22 @@
           <h2 style="margin: 0;">Настройки</h2>
           <button id="tourHelpBtn" onclick="startTour()" title="Обучение" style="background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:13px; cursor:pointer;">❓ Обучение</button>
           </div>
+          <div id="ownerSplashBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+              <div style="font-size:14px; padding:4px 0 8px 0;">🖼️ Сплеш-скрин</div>
+              <div style="display:flex; gap:12px; align-items:flex-start;">
+                <div style="flex-shrink:0; width:60px; height:130px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--input-bg);">
+                  <img id="splashPreviewImg" src="icons/splash.png" alt="Сплеш" style="width:100%; height:100%; object-fit:cover; display:block;" />
+                </div>
+                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                  <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Оно обрежется по центру.<br>Изображение можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
+                  <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
+                  <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:auto;">
+                    <button class="btn small ghost" id="splashResetBtn" type="button" style="border-radius: 8px;">Сбросить</button>
+                    <button class="btn small" id="splashUploadBtn" type="button" style="border-radius: 8px;">Загрузить</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0;">
             <span style="font-size: 14px;">🔔 Пуш-уведомления</span>
             <label id="pushToggleLabel" style="position: relative; display: inline-block; width: 46px; height: 24px; cursor: pointer;">
@@ -1307,22 +1323,6 @@
             </div>
             <div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:center;">Пуш придёт тренеру и всем владельцам (погрешность ±5 мин).</div>
           </div>
-                      <div id="ownerSplashBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-              <div style="font-size:14px; padding:4px 0 8px 0;">🖼️ Сплеш-скрин</div>
-              <div style="display:flex; gap:12px; align-items:flex-start;">
-                <div style="flex-shrink:0; width:60px; height:130px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--input-bg);">
-                  <img id="splashPreviewImg" src="icons/splash.png" alt="Сплеш" style="width:100%; height:100%; object-fit:cover; display:block;" />
-                </div>
-                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
-                  <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Оно обрежется по центру.<br>Изображение можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
-                  <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
-                  <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:auto;">
-                    <button class="btn small ghost" id="splashResetBtn" type="button">Сбросить</button>
-                    <button class="btn small" id="splashUploadBtn" type="button">Загрузить</button>
-                  </div>
-                </div>
-              </div>
-            </div>
             <div id="verLine" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
           </div>
@@ -2330,10 +2330,14 @@ async function saveSplashCrop() {
   const st = _splashCropState;
   if (!st.img) return;
 
-    const saveBtn = document.getElementById('splashCropSave');
+  const saveBtn = document.getElementById('splashCropSave');
   const cancelBtn = document.getElementById('splashCropCancel');
   saveBtn.disabled = true;
   cancelBtn.disabled = true;
+  if (cancelBtn) {
+  cancelBtn.style.opacity = '0.5';
+  cancelBtn.style.pointerEvents = 'none';
+  }
   const origText = saveBtn.textContent;
   saveBtn.classList.add('loading');
   saveBtn.innerHTML = '<span class="hourglass">⏳</span> Сохранение...';
@@ -2383,10 +2387,14 @@ async function saveSplashCrop() {
   } catch (e) {
     console.error('saveSplashCrop:', e);
     toast('Ошибка: ' + (e.message || e), false);
-    } finally {
+      } finally {
     saveBtn.classList.remove('loading');
     saveBtn.disabled = false;
     cancelBtn.disabled = false;
+    if (cancelBtn) {
+      cancelBtn.style.opacity = '';
+      cancelBtn.style.pointerEvents = '';
+    }
     saveBtn.textContent = origText || 'Сохранить';
   }
 }
