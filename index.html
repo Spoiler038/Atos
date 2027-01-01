@@ -2488,19 +2488,26 @@ function initSplashControls() {
     await openSplashCrop(file);
   };
 
-  resetBtn.onclick = async () => {
+ resetBtn.onclick = async () => {
+    if (resetBtn.classList.contains('loading')) return;
     uploadBtn.disabled = true;
-    resetBtn.disabled = true;
+    resetBtn.classList.add('loading');   // вместо disabled — сохраняет :active-анимацию
     try {
       const { data, error } = await gasCallPost({ action: 'reset_splash' }, 15000);
       if (error || !data || data.error) {
         throw new Error((error && error.message) || (data && data.error) || 'Ошибка сброса');
       }
       const img = $('#splashPreviewImg');
-      if (img) img.src = 'icons/splash.png';
       localStorage.removeItem('horse_crm_splash_url');
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ action: 'RESET_SPLASH' });
+      }
+      // Принудительно перезагрузить превью (в обход кеша) — иначе браузер
+      // может показать старую картинку (Cloudinary из кеша SW).
+      if (img) {
+        img.src = 'icons/splash.png?t=' + Date.now();
+        // Когда SW перезапишет кеш (RESET_SPLASH) — при следующем открытии
+        // Настроек src снова будет 'icons/splash.png' (без ?t) — покажет GitHub-версию.
       }
       toast('Сплеш сброшен к стандартному', true);
     } catch (e) {
@@ -2508,7 +2515,7 @@ function initSplashControls() {
       toast('Ошибка: ' + (e.message || e), false);
     } finally {
       uploadBtn.disabled = false;
-      resetBtn.disabled = false;
+      resetBtn.classList.remove('loading');
     }
   };
 }
