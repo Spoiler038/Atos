@@ -2041,10 +2041,11 @@ let _splashCropState = {
   targetW: 1170, targetH: 2532,
   coverScale: 1,
   dispW: 0, dispH: 0,
-  userScale: 1,          // 1 = cover, >1 = приближение
+  userScale: 1,
   offsetX: 0, offsetY: 0,
   drag: null,
-  pinch: null            // { startDist, startUserScale }
+  pinch: null,
+  blobUrl: null
 };
 
 const SPLASH_ZOOM_MIN = 1;
@@ -2052,6 +2053,35 @@ const SPLASH_ZOOM_MAX = 3;
 const SPLASH_ZOOM_STEP = 0.15;
 
 // Открыть модалку кадрирования по выбранному файлу
+// Загрузка картинки с фолбэком: createImageBitmap → Image()
+async function loadSplashImage(file) {
+  // 1) пробуем createImageBitmap (быстро, применяет EXIF)
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (e1) {
+    try {
+      // без опции
+      return await createImageBitmap(file);
+    } catch (e2) { /* идём дальше */ }
+  }
+
+  // 2) фолбэк: HTMLImageElement через object URL
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('decode error'));
+      el.src = url;
+    });
+    return img;
+  } finally {
+    // НЕ revoke сразу — картинка ещё используется; освободим при закрытии модалки
+    // (object URL храним в _splashCropState.blobUrl)
+    _splashCropState.blobUrl = url;
+  }
+}
+
 async function openSplashCrop(file) {
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
@@ -2061,9 +2091,10 @@ async function openSplashCrop(file) {
 
   let bmp;
   try {
-    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    bmp = await loadSplashImage(file);
   } catch (e) {
-    toast('Не удалось открыть изображение', false);
+    console.warn('loadSplashImage:', e);
+    toast('Не удалось открыть изображение (формат не поддерживается)', false);
     return;
   }
 
@@ -2086,7 +2117,7 @@ async function openSplashCrop(file) {
   st.offsetY = (st.frameH - st.dispH) / 2;
 
   const imgEl = document.getElementById('splashCropImg');
-  imgEl.src = URL.createObjectURL(file);
+  imgEl.src = _splashCropState.blobUrl || URL.createObjectURL(file);
 
   // Запускаем drag/pinch/wheel/кнопки
   initSplashCropDrag();
@@ -2316,11 +2347,15 @@ function closeSplashCrop() {
     if (imgEl.src && imgEl.src.startsWith('blob:')) URL.revokeObjectURL(imgEl.src);
     imgEl.src = '';
   }
+  if (_splashCropState.blobUrl) {
+    try { URL.revokeObjectURL(_splashCropState.blobUrl); } catch (e) {}
+    _splashCropState.blobUrl = null;
+  }
   _splashCropState.img = null;
   _splashCropState.drag = null;
   _splashCropState.pinch = null;
 }
-
+  
 function initSplashCropModal() {
   const saveBtn = document.getElementById('splashCropSave');
   const cancelBtn = document.getElementById('splashCropCancel');
