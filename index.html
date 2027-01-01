@@ -108,11 +108,12 @@
 
 .topbar .logout:active { opacity: 0.7; }
 
-    .content {
+        .content {
       flex: 1;
       overflow-y: scroll;
+      overflow-x: hidden;          /* ← запрещаем горизонтальный скролл */
       scrollbar-gutter: stable;
-      padding: 0 8px 12px; /* было 12px */
+      padding: 0 8px 12px;
       -webkit-overflow-scrolling: touch;
     }
     .view { display: none; }
@@ -195,6 +196,7 @@
   padding: 0;
 }
     .cal-modes { display: flex; gap: 6px; margin-bottom: 10px; }
+    #calendarArea { overflow: hidden; }
     .cal-modes button {
       flex: 1; padding: 8px; border-radius: 10px;
       background: #3a2c20; color: #d9c6a6;
@@ -1315,8 +1317,8 @@
                   <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Оно обрежется по центру.<br>Изображение можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
                   <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn small" id="splashUploadBtn" type="button">Загрузить</button>
                     <button class="btn small ghost" id="splashResetBtn" type="button">Сбросить</button>
+                    <button class="btn small" id="splashUploadBtn" type="button">Загрузить</button>
                   </div>
                 </div>
               </div>
@@ -2422,23 +2424,28 @@ function blobToDataURL(blob) {
 async function loadSplashPreview() {
   const img = $('#splashPreviewImg');
   if (!img) return;
-  // Сначала — GitHub-версия (или уже закешированная SW-версия)
-  img.src = 'icons/splash.png';
 
+  // 1. Мгновенно — URL из localStorage (последний известный Cloudinary-сплеш).
+  //    Если его нет — стандартный GitHub-сплеш (из кеша SW).
+  const cachedUrl = localStorage.getItem('horse_crm_splash_url') || '';
+  img.src = cachedUrl || 'icons/splash.png';
+
+  // 2. В фоне — проверить актуальный URL на сервере
   try {
     const { data, error } = await gasCall({ action: 'get_splash_url' }, 5000);
     if (!error && data && data.url) {
-      img.src = data.url;
-      // Обновить кеш SW (если SW активен)
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+      if (data.url !== cachedUrl) {
+        localStorage.setItem('horse_crm_splash_url', data.url);
+        img.src = data.url;
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+        }
       }
     }
   } catch (e) {
     console.warn('loadSplashPreview:', e);
   }
 }
-
 // При старте: подтянуть URL сплеша из GAS, обновить #splashPhoto и SW
 async function applySplashFromServer() {
   try {
