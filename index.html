@@ -1313,10 +1313,10 @@
                 <div style="flex-shrink:0; width:60px; height:130px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--input-bg);">
                   <img id="splashPreviewImg" src="icons/splash.png" alt="Сплеш" style="width:100%; height:100%; object-fit:cover; display:block;" />
                 </div>
-                <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
                   <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Оно обрежется по центру.<br>Изображение можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
                   <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
-                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:auto;">
                     <button class="btn small ghost" id="splashResetBtn" type="button">Сбросить</button>
                     <button class="btn small" id="splashUploadBtn" type="button">Загрузить</button>
                   </div>
@@ -2330,11 +2330,12 @@ async function saveSplashCrop() {
   const st = _splashCropState;
   if (!st.img) return;
 
-  const saveBtn = document.getElementById('splashCropSave');
+    const saveBtn = document.getElementById('splashCropSave');
   const cancelBtn = document.getElementById('splashCropCancel');
   saveBtn.disabled = true;
   cancelBtn.disabled = true;
   const origText = saveBtn.textContent;
+  saveBtn.classList.add('loading');
   saveBtn.innerHTML = '<span class="hourglass">⏳</span> Сохранение...';
 
   try {
@@ -2382,7 +2383,8 @@ async function saveSplashCrop() {
   } catch (e) {
     console.error('saveSplashCrop:', e);
     toast('Ошибка: ' + (e.message || e), false);
-  } finally {
+    } finally {
+    saveBtn.classList.remove('loading');
     saveBtn.disabled = false;
     cancelBtn.disabled = false;
     saveBtn.textContent = origText || 'Сохранить';
@@ -2458,17 +2460,9 @@ async function applySplashFromServer() {
     const prev = localStorage.getItem('horse_crm_splash_url') || '';
     localStorage.setItem('horse_crm_splash_url', url);
 
-    const splashPhoto = document.getElementById('splashPhoto');
-    if (splashPhoto) {
-      if (splashPhoto.src !== url) {
-        splashPhoto.src = url;
-        if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
-          showSplashPhoto();
-        } else {
-          splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
-        }
-      }
-    }
+    // #splashPhoto не трогаем — на этом запуске показываем то, что уже в кеше SW
+    // (GitHub-версию или закешированную Cloudinary-версию с прошлого раза).
+    // Новый URL попадёт в кеш через UPDATE_SPLASH и покажется при следующем запуске.
 
     // SW обновляем только если URL изменился (не дёргаем кеш зря)
     if (prev !== url && navigator.serviceWorker && navigator.serviceWorker.controller) {
