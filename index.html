@@ -1041,7 +1041,7 @@
       <img id="splashIcon" src="icons/android/icon-192x192.png" style="width: 100px; height: 100px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5)); transition: opacity 0.5s ease;" alt="Загрузка...">
 
       <!-- Фото лошади (появится, когда загрузится) -->
-      <img id="splashPhoto" src="icons/splash.png" onload="showSplashPhoto()" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
+      <img id="splashPhoto" src="icons/splash.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition: opacity 0.5s ease;" alt="Загрузка...">
     </div>
 
     <!-- Блок индикатора -->
@@ -2421,8 +2421,11 @@ async function applySplashFromServer() {
     const splashPhoto = document.getElementById('splashPhoto');
     if (splashPhoto) {
       splashPhoto.src = data.url;
-      // Если картинка уже загружена (из кеша) — вызвать showSplashPhoto
-      if (splashPhoto.complete) showSplashPhoto();
+      if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
+        showSplashPhoto();
+      } else {
+        splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+      }
     }
 
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
@@ -5023,10 +5026,15 @@ function showSplashPhoto() {
   }
 }
 
-// Если картинка уже загружена из кеша (мгновенно) — вызываем сразу
+// Если картинка уже загружена из кеша (мгновенно) — вызываем сразу,
+// иначе ждём load (после того как функция showSplashPhoto объявлена выше)
 const splashPhoto = document.getElementById('splashPhoto');
-if (splashPhoto && splashPhoto.complete) {
-  showSplashPhoto();
+if (splashPhoto) {
+  if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
+    showSplashPhoto();
+  } else {
+    splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+  }
 }
 
   // Переключение дат в задачах
