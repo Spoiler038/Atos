@@ -118,6 +118,23 @@
     .view { display: none; }
     .view.active { display: block; }
 
+    /* ===== АНИМАЦИЯ ЛИСТАНИЯ КАЛЕНДАРЯ ===== */
+@keyframes calSlideInRight {
+  from { transform: translateX(60px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+@keyframes calSlideInLeft {
+  from { transform: translateX(-60px); opacity: 0; }
+  to   { transform: translateX(0);     opacity: 1; }
+}
+@keyframes calFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.cal-anim-right { animation: calSlideInRight .28s cubic-bezier(.22,.61,.36,1); }
+.cal-anim-left  { animation: calSlideInLeft  .28s cubic-bezier(.22,.61,.36,1); }
+.cal-anim-fade  { animation: calFadeIn .22s ease-out; }
+    
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -2418,18 +2435,25 @@ async function applySplashFromServer() {
     const { data, error } = await gasCall({ action: 'get_splash_url' }, 5000);
     if (error || !data || !data.url) return;
 
+    const url = data.url;
+    const prev = localStorage.getItem('horse_crm_splash_url') || '';
+    localStorage.setItem('horse_crm_splash_url', url);
+
     const splashPhoto = document.getElementById('splashPhoto');
     if (splashPhoto) {
-      splashPhoto.src = data.url;
-      if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
-        showSplashPhoto();
-      } else {
-        splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+      if (splashPhoto.src !== url) {
+        splashPhoto.src = url;
+        if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
+          showSplashPhoto();
+        } else {
+          splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+        }
       }
     }
 
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+    // SW обновляем только если URL изменился
+    if (prev !== url && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url });
     }
   } catch (e) {
     console.warn('applySplashFromServer:', e);
@@ -3364,7 +3388,8 @@ function startApp() {
 
   function goToToday() {
   calCursor = new Date();
-  openWeekDay = null; // Сбрасываем аккордеон, чтобы открылся сегодняшний день
+  openWeekDay = null;
+  _calAnimDir = 'fade';
   renderCalendar();
   toast('Календарь на сегодня', true);
 }
@@ -3581,6 +3606,7 @@ $$('.cal-modes button').forEach(b => {
     calMode = b.dataset.mode;
     $$('.cal-modes button').forEach(x => x.classList.toggle('active', x === b));
     openWeekDay = null;
+    _calAnimDir = 'fade';
     renderCalendar();
   });
 });
@@ -3591,6 +3617,7 @@ function shiftCalendar(dir) {
   if (calMode === 'month') calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + dir, 1);
   else if (calMode === 'week') calCursor = addDays(calCursor, dir * 7);
   else calCursor = addDays(calCursor, dir);
+  _calAnimDir = dir > 0 ? 'right' : 'left'; // вперёд → справа, назад → слева
   renderCalendar();
 }
 
@@ -3611,10 +3638,28 @@ function myLessons() {
   return state.lessons;
 }
 
+let _calAnimDir = null; // 'left' | 'right' | 'fade' | null
+
 function renderCalendar() {
   const area = $('#calendarArea');
   const title = $('#calTitle');
   const lessons = myLessons();
+
+  // Анимация: снять старые классы, применить новый после innerHTML
+  const animClass = _calAnimDir === 'right' ? 'cal-anim-right'
+                  : _calAnimDir === 'left'  ? 'cal-anim-left'
+                  : _calAnimDir === 'fade'  ? 'cal-anim-fade'
+                  : '';
+  _calAnimDir = null;
+  area.classList.remove('cal-anim-right', 'cal-anim-left', 'cal-anim-fade');
+
+  const _applyAnim = () => {
+    if (!animClass) return;
+    // Перезапуск анимации: force reflow
+    void area.offsetWidth;
+    area.classList.add(animClass);
+    setTimeout(() => area.classList.remove(animClass), 320);
+  };
 
   if (calMode === 'month') {
     const y = calCursor.getFullYear(), m = calCursor.getMonth();
@@ -3662,6 +3707,7 @@ function renderCalendar() {
           $$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'day'));
 
           // Перерисовываем календарь
+          _calAnimDir = 'fade';
           renderCalendar();
         }, 150);
       };
@@ -3730,6 +3776,7 @@ function renderCalendar() {
       };
     });
   }
+  _applyAnim();
 }
 
 function lessonRow(l) {
@@ -4804,12 +4851,16 @@ bindSwipe($('#calendarArea'), () => {
   const order = ['month', 'week', 'day'];
   calMode = order[(order.indexOf(calMode) + 1) % order.length];
   $$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === calMode));
-  openWeekDay = null; renderCalendar();
+  openWeekDay = null;
+  _calAnimDir = 'right';
+  renderCalendar();
 }, () => {
   const order = ['month', 'week', 'day'];
   calMode = order[(order.indexOf(calMode) - 1 + order.length) % order.length];
   $$('.cal-modes button').forEach(b => b.classList.toggle('active', b.dataset.mode === calMode));
-  openWeekDay = null; renderCalendar();
+  openWeekDay = null;
+  _calAnimDir = 'left';
+  renderCalendar();
 });
 
 // Свайпы в задачах
@@ -4940,7 +4991,7 @@ if (msg.event === 'password_set') {
   } catch (e) {}
 }
 
-    // 3. Перерисовка текущего экрана (если пользователь всё ещё в системе)
+        // 3. Перерисовка текущего экрана (если пользователь всё ещё в системе)
     if (currentUser) {
       const activeView = document.querySelector('#bottomNav .nav-btn.active');
       const view = activeView ? activeView.dataset.view : null;
@@ -4949,6 +5000,9 @@ if (msg.event === 'password_set') {
       if (view === 'horses') renderHorsesView();
       if (view === 'admin') renderAdmin();
     }
+
+    // 4. Тихо проверить, не обновился ли сплеш (без UI-сообщений)
+    applySplashFromServer().catch(e => console.warn('applySplashFromServer:', e));
   });
 
     navigator.serviceWorker.addEventListener('message', (event) => {
