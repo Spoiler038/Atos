@@ -1288,6 +1288,22 @@
             </div>
             <div class="empty" style="font-size:11px; padding:4px 0 0 0; text-align:center;">Пуш придёт тренеру и всем владельцам (погрешность ±5 мин).</div>
           </div>
+                      <div id="ownerSplashBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+              <div style="font-size:14px; padding:4px 0 8px 0;">🖼️ Сплеш-скрин</div>
+              <div style="display:flex; gap:12px; align-items:flex-start;">
+                <div style="flex-shrink:0; width:60px; height:130px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--input-bg);">
+                  <img id="splashPreviewImg" src="icons/splash.png" alt="Сплеш" style="width:100%; height:100%; object-fit:cover; display:block;" />
+                </div>
+                <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+                  <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение (9:19.5, например 1170×2532). Оно обрежется по центру и сконвертируется в WebP. При первом запуске у нового пользователя будет стандартный сплеш, затем — ваш из кеша.</div>
+                  <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn small" id="splashUploadBtn" type="button">Загрузить</button>
+                    <button class="btn small ghost" id="splashResetBtn" type="button">Сбросить</button>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div id="verLine" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); text-align: center; line-height: 1.6;">
             GAS: <span id="verGas">—</span> · SW: <span id="verSw">—</span> · App: <span id="verApp">—</span>
           </div>
@@ -1808,13 +1824,17 @@ async function updatePushToggleState() {
 
 async function loadReminderSetting() {
   const block = $('#ownerReminderBlock');
+  const splashBlock = $('#ownerSplashBlock');
   if (!block) return;
 
   if (!currentUser || currentUser.role !== 'owner') {
     block.style.display = 'none';
+    if (splashBlock) splashBlock.style.display = 'none';
     return;
   }
   block.style.display = 'block';
+  if (splashBlock) splashBlock.style.display = 'block';
+  loadSplashPreview();
 
   const person = state.staff.find(s => s.id === currentUser.staffId);
   const pushOn = person ? !!person.push_enabled : false;
@@ -1984,6 +2004,172 @@ async function saveReminderSetting(val) {
     toast('Ошибка: ' + (err.message || err), false);
   }
 }
+
+  /* ===== СПЛЕШ-СКРИН: загрузка, сброс, превью ===== */
+let _splashFile = null;
+
+// Ресайз + обрезка по центру под 1170×2532 + WebP
+async function resizeAndConvertSplash(file, targetW = 1170, targetH = 2532) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const srcRatio = bmp.width / bmp.height;
+  const dstRatio = targetW / targetH;
+
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (srcRatio > dstRatio) {
+    sw = bmp.height * dstRatio;
+    sx = (bmp.width - sw) / 2;
+  } else if (srcRatio < dstRatio) {
+    sh = bmp.width / dstRatio;
+    sy = (bmp.height - sh) / 2;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.85));
+  if (!blob) throw new Error('Не удалось конвертировать изображение');
+  return blob;
+}
+
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+// Показать превью + применить Cloudinary-URL в SW (если есть)
+async function loadSplashPreview() {
+  const img = $('#splashPreviewImg');
+  if (!img) return;
+  // Сначала — GitHub-версия (или уже закешированная SW-версия)
+  img.src = 'icons/splash.png';
+
+  try {
+    const { data, error } = await gasCall({ action: 'get_splash_url' }, 5000);
+    if (!error && data && data.url) {
+      img.src = data.url;
+      // Обновить кеш SW (если SW активен)
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+      }
+    }
+  } catch (e) {
+    console.warn('loadSplashPreview:', e);
+  }
+}
+
+// При старте: подтянуть URL сплеша из GAS, обновить #splashPhoto и SW
+async function applySplashFromServer() {
+  try {
+    const { data, error } = await gasCall({ action: 'get_splash_url' }, 5000);
+    if (error || !data || !data.url) return;
+
+    const splashPhoto = document.getElementById('splashPhoto');
+    if (splashPhoto) {
+      splashPhoto.src = data.url;
+      // Если картинка уже загружена (из кеша) — вызвать showSplashPhoto
+      if (splashPhoto.complete) showSplashPhoto();
+    }
+
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+    }
+  } catch (e) {
+    console.warn('applySplashFromServer:', e);
+  }
+}
+  
+// Инициализация кнопок
+function initSplashControls() {
+  const fileInput = $('#splashFileInput');
+  const uploadBtn = $('#splashUploadBtn');
+  const resetBtn = $('#splashResetBtn');
+  if (!fileInput || !uploadBtn || !resetBtn) return;
+
+  uploadBtn.onclick = () => fileInput.click();
+
+  fileInput.onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast('Файл больше 10 МБ — выберите меньше', false);
+      fileInput.value = '';
+      return;
+    }
+
+    uploadBtn.disabled = true;
+    resetBtn.disabled = true;
+    const origText = uploadBtn.textContent;
+    uploadBtn.innerHTML = '<span class="hourglass">⏳</span> Загрузка...';
+
+    try {
+      const blob = await resizeAndConvertSplash(file);
+      const dataUrl = await blobToDataURL(blob);
+      const fileName = 'splash_' + Date.now() + '.webp';
+
+      const { data, error } = await gasCallPost({
+        action: 'upload_splash',
+        imageData: dataUrl,
+        fileName: fileName
+      }, 60000);
+
+      if (error || !data || data.error) {
+        throw new Error((error && error.message) || (data && data.error) || 'Ошибка загрузки');
+      }
+
+      // Превью
+      const img = $('#splashPreviewImg');
+      if (img) img.src = data.url;
+
+      // SW: обновить кеш
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+      }
+
+      toast('Сплеш обновлён', true);
+    } catch (e) {
+      console.error('upload splash:', e);
+      toast('Ошибка: ' + (e.message || e), false);
+    } finally {
+      uploadBtn.disabled = false;
+      resetBtn.disabled = false;
+      uploadBtn.textContent = origText || 'Загрузить';
+      fileInput.value = '';
+    }
+  };
+
+  resetBtn.onclick = async () => {
+    uploadBtn.disabled = true;
+    resetBtn.disabled = true;
+    try {
+      const { data, error } = await gasCallPost({ action: 'reset_splash' }, 15000);
+      if (error || !data || data.error) {
+        throw new Error((error && error.message) || (data && data.error) || 'Ошибка сброса');
+      }
+      const img = $('#splashPreviewImg');
+      if (img) img.src = 'icons/splash.png';
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ action: 'RESET_SPLASH' });
+      }
+      toast('Сплеш сброшен к стандартному', true);
+    } catch (e) {
+      console.error('reset splash:', e);
+      toast('Ошибка: ' + (e.message || e), false);
+    } finally {
+      uploadBtn.disabled = false;
+      resetBtn.disabled = false;
+    }
+  };
+}
+
+// Вызвать один раз при загрузке
+initSplashControls();
 
 initReminderSeg();
 
@@ -4561,6 +4747,9 @@ $('#tasksNextDate').addEventListener('click', () => {
       lockScroll();
     });
   }
+
+  // Сплеш: если в settings (GAS) есть Cloudinary-URL — применить
+  applySplashFromServer().catch(e => console.warn('applySplashFromServer:', e));
 
   testGasConnection();
   updateVersionLabels();
