@@ -1,5 +1,5 @@
 /* Service Worker: кешируем оболочку, остальное — network-first */
-const CACHE_VERSION = 'kcrm-v150';
+const CACHE_VERSION = 'kcrm-v151';
 const PRECACHE = [
   './',
   './index.html',
@@ -152,7 +152,44 @@ self.addEventListener('notificationclick', (event) => {
 /* ===== СООБЩЕНИЯ ОТ СТРАНИЦЫ ===== */
 self.addEventListener('message', event => {
   if (!event.data) return;
+
   if (event.data.action === 'skipWaiting') {
     self.skipWaiting();
+    return;
+  }
+
+  if (event.data.action === 'UPDATE_SPLASH' && event.data.url) {
+    const url = event.data.url;
+    event.waitUntil(
+      caches.open(CACHE_VERSION).then(cache =>
+        fetch(url, { cache: 'no-store' }).then(res => {
+          if (res && res.status === 200) {
+            return cache.put('./icons/splash.png', res.clone());
+          }
+        }).catch(() => {})
+      ).then(() => {
+        return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+          clients.forEach(c => c.postMessage({ type: 'SPLASH_UPDATED', url }));
+        });
+      })
+    );
+    return;
+  }
+
+  if (event.data.action === 'RESET_SPLASH') {
+    event.waitUntil(
+      caches.open(CACHE_VERSION).then(cache =>
+        cache.delete('./icons/splash.png').then(() =>
+          fetch('./icons/splash.png', { cache: 'no-store' }).then(res => {
+            if (res && res.status === 200) return cache.put('./icons/splash.png', res.clone());
+          }).catch(() => {})
+        )
+      ).then(() => {
+        return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+          clients.forEach(c => c.postMessage({ type: 'SPLASH_RESET' }));
+        });
+      })
+    );
+    return;
   }
 });
