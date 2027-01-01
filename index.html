@@ -2300,9 +2300,18 @@ function initSplashCropDrag() {
   if (btnIn) btnIn.onclick = () => setSplashZoom(st.userScale + SPLASH_ZOOM_STEP);
   if (btnReset) btnReset.onclick = () => resetSplashCrop();
 
-  // Двойной тап/клик — сброс зума к 1
+    // Двойной тап/клик — сброс зума к 1 (только если не было pinch)
   let lastTap = 0;
+  let _wasPinch = false;
+  frame.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) _wasPinch = true;
+  }, { passive: true });
   frame.addEventListener('touchend', (e) => {
+    if (_wasPinch && e.touches.length === 0) {
+      _wasPinch = false;
+      lastTap = 0; // сброс — чтобы следующий тап не считался двойным
+      return;
+    }
     const now = Date.now();
     if (now - lastTap < 300 && e.touches.length === 0) {
       setSplashZoom(1);
