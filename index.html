@@ -1489,6 +1489,31 @@
       </div>
     </div>
 
+    <!-- МОДАЛКА КАДРИРОВАНИЯ СПЛЕША -->
+<div class="overlay center-modal" id="splashCropModal">
+  <div class="sheet" style="max-width: 400px;">
+    <h3 style="margin-bottom: 10px;">Кадрирование сплеша</h3>
+    <div class="empty" style="font-size: 11px; padding: 0 0 8px 0; text-align: left;">
+      Подвигайте фото, чтобы выбрать, что попадёт в кадр (пропорция 9:19.5). Затем нажмите «Сохранить».
+    </div>
+        <div id="splashCropFrame" style="position: relative; width: 180px; height: 390px; margin: 0 auto 8px; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #000; touch-action: none; cursor: grab;">
+      <img id="splashCropImg" src="" alt="Кадрирование" style="position: absolute; left: 0; top: 0; will-change: transform; user-select: none; -webkit-user-drag: none; pointer-events: none;" />
+    </div>
+
+    <!-- Кнопки зума -->
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
+      <button type="button" id="splashCropZoomOut" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Уменьшить">−</button>
+      <span id="splashCropZoomLabel" style="font-size: 13px; color: var(--muted); min-width: 56px; text-align: center;">100%</span>
+      <button type="button" id="splashCropZoomIn" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Увеличить">+</button>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn ghost" id="splashCropCancel">Отмена</button>
+      <button class="btn" id="splashCropSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const KEY = 'horse_crm_v1';
@@ -2008,30 +2033,299 @@ async function saveReminderSetting(val) {
   /* ===== СПЛЕШ-СКРИН: загрузка, сброс, превью ===== */
 let _splashFile = null;
 
-// Ресайз + обрезка по центру под 1170×2532 + WebP
-async function resizeAndConvertSplash(file, targetW = 1170, targetH = 2532) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const srcRatio = bmp.width / bmp.height;
-  const dstRatio = targetW / targetH;
+/* ===== СПЛЕШ: кадрирование с перетаскиванием + зум ===== */
+let _splashCropState = {
+  img: null,
+  imgW: 0, imgH: 0,
+  frameW: 180, frameH: 390,
+  targetW: 1170, targetH: 2532,
+  coverScale: 1,
+  dispW: 0, dispH: 0,
+  userScale: 1,          // 1 = cover, >1 = приближение
+  offsetX: 0, offsetY: 0,
+  drag: null,
+  pinch: null            // { startDist, startUserScale }
+};
 
-  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
-  if (srcRatio > dstRatio) {
-    sw = bmp.height * dstRatio;
-    sx = (bmp.width - sw) / 2;
-  } else if (srcRatio < dstRatio) {
-    sh = bmp.width / dstRatio;
-    sy = (bmp.height - sh) / 2;
+const SPLASH_ZOOM_MIN = 1;
+const SPLASH_ZOOM_MAX = 3;
+const SPLASH_ZOOM_STEP = 0.15;
+
+// Открыть модалку кадрирования по выбранному файлу
+async function openSplashCrop(file) {
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    toast('Файл больше 10 МБ — выберите меньше', false);
+    return;
   }
 
-  const canvas = document.createElement('canvas');
-  canvas.width = targetW;
-  canvas.height = targetH;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, targetW, targetH);
+  let bmp;
+  try {
+    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (e) {
+    toast('Не удалось открыть изображение', false);
+    return;
+  }
 
-  const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.85));
-  if (!blob) throw new Error('Не удалось конвертировать изображение');
-  return blob;
+  const st = _splashCropState;
+  st.img = bmp;
+  st.imgW = bmp.width;
+  st.imgH = bmp.height;
+  st.frameW = 180;
+  st.frameH = 390;
+  st.userScale = 1;
+
+  // cover-масштаб под рамку
+  const coverScale = Math.max(st.frameW / st.imgW, st.frameH / st.imgH);
+  st.coverScale = coverScale;
+  st.dispW = st.imgW * coverScale;
+  st.dispH = st.imgH * coverScale;
+
+  // центр
+  st.offsetX = (st.frameW - st.dispW) / 2;
+  st.offsetY = (st.frameH - st.dispH) / 2;
+
+  const imgEl = document.getElementById('splashCropImg');
+  imgEl.src = URL.createObjectURL(file);
+
+  // Запускаем drag/pinch/wheel/кнопки
+  initSplashCropDrag();
+  applySplashCropTransform();
+  updateSplashZoomLabel();
+
+  document.getElementById('splashCropModal').classList.add('show');
+  lockScroll();
+}
+
+// Применить transform к <img> с учётом userScale
+function applySplashCropTransform() {
+  const st = _splashCropState;
+  const imgEl = document.getElementById('splashCropImg');
+  if (!imgEl) return;
+  const w = st.dispW * st.userScale;
+  const h = st.dispH * st.userScale;
+  imgEl.style.width = w + 'px';
+  imgEl.style.height = h + 'px';
+  imgEl.style.transform = `translate(${st.offsetX}px, ${st.offsetY}px)`;
+}
+
+function clampSplashCrop() {
+  const st = _splashCropState;
+  const w = st.dispW * st.userScale;
+  const h = st.dispH * st.userScale;
+  const minX = st.frameW - w;
+  const minY = st.frameH - h;
+  if (st.offsetX > 0) st.offsetX = 0;
+  if (st.offsetX < minX) st.offsetX = minX;
+  if (st.offsetY > 0) st.offsetY = 0;
+  if (st.offsetY < minY) st.offsetY = minY;
+}
+
+// Изменить зум (с сохранением точки фокуса — центра рамки)
+function setSplashZoom(newScale) {
+  const st = _splashCropState;
+  newScale = Math.max(SPLASH_ZOOM_MIN, Math.min(SPLASH_ZOOM_MAX, newScale));
+  if (Math.abs(newScale - st.userScale) < 0.001) return;
+
+  // Точка фокуса — центр рамки в координатах картинки
+  const cx = (st.frameW / 2 - st.offsetX) / st.userScale;
+  const cy = (st.frameH / 2 - st.offsetY) / st.userScale;
+
+  st.userScale = newScale;
+
+  // Восстанавливаем смещение так, чтобы точка фокуса осталась в центре
+  st.offsetX = st.frameW / 2 - cx * st.userScale;
+  st.offsetY = st.frameH / 2 - cy * st.userScale;
+
+  clampSplashCrop();
+  applySplashCropTransform();
+  updateSplashZoomLabel();
+}
+
+function updateSplashZoomLabel() {
+  const lbl = document.getElementById('splashCropZoomLabel');
+  if (lbl) lbl.textContent = Math.round(_splashCropState.userScale * 100) + '%';
+}
+
+// Перетаскивание + pinch + wheel + кнопки
+function initSplashCropDrag() {
+  const frame = document.getElementById('splashCropFrame');
+  const st = _splashCropState;
+
+  function start(x, y) {
+    st.drag = { startX: x, startY: y, origX: st.offsetX, origY: st.offsetY };
+    frame.style.cursor = 'grabbing';
+  }
+  function move(x, y) {
+    if (!st.drag) return;
+    st.offsetX = st.drag.origX + (x - st.drag.startX);
+    st.offsetY = st.drag.origY + (y - st.drag.startY);
+    clampSplashCrop();
+    applySplashCropTransform();
+  }
+  function end() {
+    st.drag = null;
+    frame.style.cursor = 'grab';
+  }
+
+  // ---- TOUCH (1 палец — drag, 2 — pinch) ----
+  frame.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      start(e.touches[0].clientX, e.touches[0].clientY);
+      st.pinch = null;
+    } else if (e.touches.length === 2) {
+      st.drag = null;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      st.pinch = { startDist: Math.hypot(dx, dy) || 1, startUserScale: st.userScale };
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  frame.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && st.drag) {
+      move(e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches.length === 2 && st.pinch) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ratio = dist / st.pinch.startDist;
+      setSplashZoom(st.pinch.startUserScale * ratio);
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  frame.addEventListener('touchend', (e) => {
+    if (e.touches.length === 0) {
+      st.drag = null;
+      st.pinch = null;
+      frame.style.cursor = 'grab';
+    } else if (e.touches.length === 1) {
+      // остался один палец после pinch — начинаем drag с него
+      st.pinch = null;
+      start(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  });
+  frame.addEventListener('touchcancel', () => {
+    st.drag = null; st.pinch = null;
+    frame.style.cursor = 'grab';
+  });
+
+  // ---- MOUSE (drag + wheel) ----
+  frame.addEventListener('mousedown', (e) => {
+    start(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  const onMouseMove = (e) => { if (st.drag) move(e.clientX, e.clientY); };
+  const onMouseUp = () => end();
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+
+  frame.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    setSplashZoom(st.userScale * factor);
+  }, { passive: false });
+
+  // ---- Кнопки − / + ----
+  const btnOut = document.getElementById('splashCropZoomOut');
+  const btnIn = document.getElementById('splashCropZoomIn');
+  if (btnOut) btnOut.onclick = () => setSplashZoom(st.userScale - SPLASH_ZOOM_STEP);
+  if (btnIn) btnIn.onclick = () => setSplashZoom(st.userScale + SPLASH_ZOOM_STEP);
+
+  // Двойной тап/клик — сброс зума к 1
+  let lastTap = 0;
+  frame.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTap < 300 && e.touches.length === 0) {
+      setSplashZoom(1);
+      st.offsetX = (st.frameW - st.dispW) / 2;
+      st.offsetY = (st.frameH - st.dispH) / 2;
+      applySplashCropTransform();
+    }
+    lastTap = now;
+  });
+}
+
+// Сохранить: Canvas 1170×2532 с учётом userScale и offset
+async function saveSplashCrop() {
+  const st = _splashCropState;
+  if (!st.img) return;
+
+  const saveBtn = document.getElementById('splashCropSave');
+  const cancelBtn = document.getElementById('splashCropCancel');
+  saveBtn.disabled = true;
+  cancelBtn.disabled = true;
+  const origText = saveBtn.textContent;
+  saveBtn.innerHTML = '<span class="hourglass">⏳</span> Сохранение...';
+
+  try {
+    const ratio = st.targetW / st.frameW; // 6.5
+
+    // В целевых координатах: картинка нарисована размером (dispW * userScale * ratio)
+    // со смещением (-offsetX * ratio, -offsetY * ratio) относительно (0,0) целевого холста.
+    const drawW = st.dispW * st.userScale * ratio;
+    const drawH = st.dispH * st.userScale * ratio;
+    const drawX = -st.offsetX * ratio;
+    const drawY = -st.offsetY * ratio;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = st.targetW;
+    canvas.height = st.targetH;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(st.img, drawX, drawY, drawW, drawH);
+
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.85));
+    if (!blob) throw new Error('Не удалось конвертировать');
+    const dataUrl = await blobToDataURL(blob);
+    const fileName = 'splash_' + Date.now() + '.webp';
+
+    const { data, error } = await gasCallPost({
+      action: 'upload_splash',
+      imageData: dataUrl,
+      fileName: fileName
+    }, 60000);
+
+    if (error || !data || data.error) {
+      throw new Error((error && error.message) || (data && data.error) || 'Ошибка загрузки');
+    }
+
+    const img = document.getElementById('splashPreviewImg');
+    if (img) img.src = data.url;
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
+    }
+
+    toast('Сплеш обновлён', true);
+    closeSplashCrop();
+  } catch (e) {
+    console.error('saveSplashCrop:', e);
+    toast('Ошибка: ' + (e.message || e), false);
+  } finally {
+    saveBtn.disabled = false;
+    cancelBtn.disabled = false;
+    saveBtn.textContent = origText || 'Сохранить';
+  }
+}
+
+function closeSplashCrop() {
+  document.getElementById('splashCropModal').classList.remove('show');
+  unlockScroll();
+  const imgEl = document.getElementById('splashCropImg');
+  if (imgEl) {
+    if (imgEl.src && imgEl.src.startsWith('blob:')) URL.revokeObjectURL(imgEl.src);
+    imgEl.src = '';
+  }
+  _splashCropState.img = null;
+  _splashCropState.drag = null;
+  _splashCropState.pinch = null;
+}
+
+function initSplashCropModal() {
+  const saveBtn = document.getElementById('splashCropSave');
+  const cancelBtn = document.getElementById('splashCropCancel');
+  if (saveBtn) saveBtn.onclick = saveSplashCrop;
+  if (cancelBtn) cancelBtn.onclick = closeSplashCrop;
 }
 
 function blobToDataURL(blob) {
@@ -2085,7 +2379,6 @@ async function applySplashFromServer() {
   }
 }
   
-// Инициализация кнопок
 function initSplashControls() {
   const fileInput = $('#splashFileInput');
   const uploadBtn = $('#splashUploadBtn');
@@ -2097,51 +2390,8 @@ function initSplashControls() {
   fileInput.onchange = async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast('Файл больше 10 МБ — выберите меньше', false);
-      fileInput.value = '';
-      return;
-    }
-
-    uploadBtn.disabled = true;
-    resetBtn.disabled = true;
-    const origText = uploadBtn.textContent;
-    uploadBtn.innerHTML = '<span class="hourglass">⏳</span> Загрузка...';
-
-    try {
-      const blob = await resizeAndConvertSplash(file);
-      const dataUrl = await blobToDataURL(blob);
-      const fileName = 'splash_' + Date.now() + '.webp';
-
-      const { data, error } = await gasCallPost({
-        action: 'upload_splash',
-        imageData: dataUrl,
-        fileName: fileName
-      }, 60000);
-
-      if (error || !data || data.error) {
-        throw new Error((error && error.message) || (data && data.error) || 'Ошибка загрузки');
-      }
-
-      // Превью
-      const img = $('#splashPreviewImg');
-      if (img) img.src = data.url;
-
-      // SW: обновить кеш
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: data.url });
-      }
-
-      toast('Сплеш обновлён', true);
-    } catch (e) {
-      console.error('upload splash:', e);
-      toast('Ошибка: ' + (e.message || e), false);
-    } finally {
-      uploadBtn.disabled = false;
-      resetBtn.disabled = false;
-      uploadBtn.textContent = origText || 'Загрузить';
-      fileInput.value = '';
-    }
+    fileInput.value = '';
+    await openSplashCrop(file);
   };
 
   resetBtn.onclick = async () => {
@@ -2170,6 +2420,7 @@ function initSplashControls() {
 
 // Вызвать один раз при загрузке
 initSplashControls();
+initSplashCropModal();
 
 initReminderSeg();
 
