@@ -1488,31 +1488,32 @@
         <button class="btn" id="shareResetCodeBtn">Поделиться</button>
       </div>
     </div>
+  </div>
 
-    <!-- МОДАЛКА КАДРИРОВАНИЯ СПЛЕША -->
-<div class="overlay center-modal" id="splashCropModal">
-  <div class="sheet" style="max-width: 400px;">
-    <h3 style="margin-bottom: 10px;">Кадрирование сплеша</h3>
-    <div class="empty" style="font-size: 11px; padding: 0 0 8px 0; text-align: left;">
-      Подвигайте фото, чтобы выбрать, что попадёт в кадр (пропорция 9:19.5). Затем нажмите «Сохранить».
-    </div>
-        <div id="splashCropFrame" style="position: relative; width: 180px; height: 390px; margin: 0 auto 8px; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #000; touch-action: none; cursor: grab;">
-      <img id="splashCropImg" src="" alt="Кадрирование" style="position: absolute; left: 0; top: 0; will-change: transform; user-select: none; -webkit-user-drag: none; pointer-events: none;" />
-    </div>
+  <!-- МОДАЛКА КАДРИРОВАНИЯ СПЛЕША -->
+  <div class="overlay center-modal" id="splashCropModal">
+    <div class="sheet" style="max-width: 400px;">
+      <h3 style="margin-bottom: 10px;">Кадрирование сплеша</h3>
+      <div class="empty" style="font-size: 11px; padding: 0 0 8px 0; text-align: left;">
+        Подвигайте фото, чтобы выбрать, что попадёт в кадр (пропорция 9:19.5). Затем нажмите «Сохранить».
+      </div>
+      <div id="splashCropFrame" style="position: relative; width: 180px; height: 390px; margin: 0 auto 8px; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #000; touch-action: none; cursor: grab;">
+        <img id="splashCropImg" src="" alt="Кадрирование" style="position: absolute; left: 0; top: 0; will-change: transform; user-select: none; -webkit-user-drag: none; pointer-events: none;" />
+      </div>
 
-    <!-- Кнопки зума -->
-    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
-      <button type="button" id="splashCropZoomOut" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Уменьшить">−</button>
-      <span id="splashCropZoomLabel" style="font-size: 13px; color: var(--muted); min-width: 56px; text-align: center;">100%</span>
-      <button type="button" id="splashCropZoomIn" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Увеличить">+</button>
-    </div>
+      <!-- Кнопки зума -->
+      <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px;">
+        <button type="button" id="splashCropZoomOut" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Уменьшить">−</button>
+        <span id="splashCropZoomLabel" style="font-size: 13px; color: var(--muted); min-width: 56px; text-align: center;">100%</span>
+        <button type="button" id="splashCropZoomIn" class="btn small ghost" style="width: 40px; height: 40px; padding: 0; font-size: 18px; display: flex; align-items: center; justify-content: center;" aria-label="Увеличить">+</button>
+      </div>
 
-    <div class="sheet-actions">
-      <button class="btn ghost" id="splashCropCancel">Отмена</button>
-      <button class="btn" id="splashCropSave">Сохранить</button>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="splashCropCancel">Отмена</button>
+        <button class="btn" id="splashCropSave">Сохранить</button>
+      </div>
     </div>
   </div>
-</div>
 
 
 <script>
