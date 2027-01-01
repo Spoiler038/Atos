@@ -2875,6 +2875,27 @@ function startApp() {
   toast('Календарь на сегодня', true);
 }
 
+// Показывает ли текущий вид календаря сегодняшний день?
+function calendarShowsToday() {
+  const today = new Date();
+  if (calMode === 'month') {
+    // В режиме месяца «сегодня» видно, если текущий месяц = месяц calCursor
+    return calCursor.getFullYear() === today.getFullYear()
+        && calCursor.getMonth() === today.getMonth();
+  }
+  if (calMode === 'week') {
+    // В режиме недели «сегодня» видно, если оно попадает в отображаемую неделю
+    const dow = (calCursor.getDay() + 6) % 7;
+    const start = addDays(calCursor, -dow);
+    for (let i = 0; i < 7; i++) {
+      if (sameDay(addDays(start, i), today)) return true;
+    }
+    return false;
+  }
+  // Режим «день»: показываем сегодня, если calCursor === сегодня
+  return sameDay(calCursor, today);
+}
+
 // Обновление информации о версиях в «Настройках»
 async function updateVersionInfo() {
   const verGasEl = $('#verGas');
@@ -3027,9 +3048,10 @@ $$('#bottomNav .nav-btn').forEach((b) => {
     const view = b.dataset.view;
     const wasActive = b.classList.contains('active');
 
-    // Если уже в Расписании и нажали снова — на сегодня
+    // Если уже в Расписании и нажали снова — на сегодня,
+    // но только если сегодняшний день не виден в текущем виде
     if (view === 'schedule' && wasActive) {
-      goToToday();
+      if (!calendarShowsToday()) goToToday();
       return;
     }
 
@@ -3242,9 +3264,13 @@ function openLessonModal(lessonId) {
   if (calMode === 'week' && openWeekDay) {     defaultDate = openWeekDay;   }   $('#lessonDate').value = l ? l.date : defaultDate;
   $('#lessonTime').value = l ? l.time : '09:00';
   $('#lessonHorse').innerHTML = state.horses.map(h => `<option value="${h.id}" ${l && l.horseId === h.id ? 'selected' : ''}>${h.name}</option>`).join('');
+
+  // Владельцы — первыми, затем тренеры. Остальные роли в список не попадают.
+  const owners = state.staff.filter(s => s.role === 'owner');
   const trainers = state.staff.filter(s => s.role === 'trainer');
-  const pool = trainers.length ? trainers : state.staff;
+  const pool = [...owners, ...trainers];
   $('#lessonTrainer').innerHTML = pool.map(s => `<option value="${s.id}" ${l && l.trainerId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
+
   $('#lessonStudent').value = l ? (l.student || '') : '';
   $('#lessonDuration').value = l ? l.duration : 60;
   $('#lessonDelete').style.display = l ? 'block' : 'none';
