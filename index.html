@@ -310,7 +310,8 @@
       display: none; align-items: flex-end; justify-content: center;
       z-index: 1000;
     }
-    .overlay.show { display: flex; }
+    /* Фон плавно темнеет — для всех overlay */ 
+    .overlay.show {   animation: overlayFadeIn .45s ease-out; } display: flex; }
     .sheet {
       width: 100%; max-width: 480px;
       background: var(--panel);
@@ -366,8 +367,8 @@
 
 @keyframes fadeInOut {
   0%   { opacity: 0;    top: 10px; transform: translateX(-50%) scaleX(0.6); }
-  15%  { opacity: 1; top: 20px; transform: translateX(-50%) scaleX(1); }
-  85%  { opacity: 1; top: 20px; transform: translateX(-50%) scaleX(1); }
+  20%  { opacity: 1; top: 20px; transform: translateX(-50%) scaleX(1); }
+  80%  { opacity: 1; top: 20px; transform: translateX(-50%) scaleX(1); }
   100% { opacity: 0;    top: 10px; transform: translateX(-50%) scaleX(0.6); }
 }
 
@@ -1092,6 +1093,40 @@
   mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'/></svg>");
   -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'/></svg>");
 }
+
+/* ===== Плавное появление модалок ===== */
+@keyframes overlayFadeIn {
+  from { background-color: rgba(0,0,0,0); }
+  to   { background-color: rgba(0,0,0,.65); }
+}
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+@keyframes sheetCenterScale {
+  from { transform: scale(.92); opacity: 0; filter: blur(4px); }
+  to   { transform: scale(1);   opacity: 1; filter: blur(0); }
+}
+@keyframes sheetContentFade {
+  from { opacity: 0; filter: blur(4px); }
+  to   { opacity: 1; filter: blur(0); }
+}
+
+
+
+/* Bottom-sheet: выезд снизу + размытие содержимого */
+.overlay:not(.center-modal).show .sheet {
+  animation: sheetSlideUp .45s cubic-bezier(.22,.61,.36,1);
+}
+.overlay:not(.center-modal).show .sheet > * {
+  animation: sheetContentFade .45s ease-out;
+}
+
+/* Center-modal: scale + размытие */
+.overlay.center-modal.show .sheet {
+  animation: sheetCenterScale .4s cubic-bezier(.22,.61,.36,1);
+}
+    
   </style>
 </head>
 <body>
