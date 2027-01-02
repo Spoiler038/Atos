@@ -1049,6 +1049,23 @@
 }
     #viewSettings { padding: 0 8px; }
     #viewAdmin .card:last-child { margin-bottom: 0; }
+
+    /* Делаем иконки календаря и часов светлыми на тёмном фоне */
+.field input[type="date"],
+.field input[type="time"],
+.row input[type="date"],
+.row input[type="time"] {
+  color-scheme: dark;
+}
+
+/* Если на конкретном WebView иконка всё равно тёмная — инверсия только значка */
+.field input[type="date"]::-webkit-calendar-picker-indicator,
+.field input[type="time"]::-webkit-calendar-picker-indicator,
+.row input[type="date"]::-webkit-calendar-picker-indicator,
+.row input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(.75);
+  cursor: pointer;
+}
   </style>
 </head>
 <body>
