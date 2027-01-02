@@ -1050,21 +1050,41 @@
     #viewSettings { padding: 0 8px; }
     #viewAdmin .card:last-child { margin-bottom: 0; }
 
-    /* Делаем иконки календаря и часов светлыми на тёмном фоне */
+/* ===== Поля даты/времени: светлый текст и иконки ===== */
 .field input[type="date"],
 .field input[type="time"],
 .row input[type="date"],
 .row input[type="time"] {
   color-scheme: dark;
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);   /* Android WebView: текст внутри date/time */
+  caret-color: var(--text);
 }
 
-/* Если на конкретном WebView иконка всё равно тёмная — инверсия только значка */
+/* Иконка календаря/часов — светлая (инверсия тёмной) */
 .field input[type="date"]::-webkit-calendar-picker-indicator,
 .field input[type="time"]::-webkit-calendar-picker-indicator,
 .row input[type="date"]::-webkit-calendar-picker-indicator,
 .row input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) opacity(.75);
+  filter: invert(1) brightness(1.2) opacity(.85);
   cursor: pointer;
+}
+
+/* Внутренние части (Chromium): день/месяц/год/часы/минуты — светлые */
+.field input[type="date"]::-webkit-datetime-edit,
+.field input[type="time"]::-webkit-datetime-edit,
+.field input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+.field input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+.field input[type="date"]::-webkit-datetime-edit-text,
+.field input[type="time"]::-webkit-datetime-edit-text,
+.field input[type="date"]::-webkit-datetime-edit-year-field,
+.field input[type="date"]::-webkit-datetime-edit-month-field,
+.field input[type="date"]::-webkit-datetime-edit-day-field,
+.field input[type="time"]::-webkit-datetime-edit-hour-field,
+.field input[type="time"]::-webkit-datetime-edit-minute-field,
+.field input[type="time"]::-webkit-datetime-edit-ampm-field {
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
 }
   </style>
 </head>
