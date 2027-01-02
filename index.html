@@ -1097,37 +1097,44 @@
   -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'/></svg>");
 }
 
-/* ===== Плавное появление модалок ===== */
+/* ===== Плавное появление модалок (без blur — только opacity + transform) ===== */
 @keyframes overlayFadeIn {
-  from { background-color: rgba(0,0,0,0); }
-  to   { background-color: rgba(0,0,0,.65); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 @keyframes sheetSlideUp {
   from { transform: translateY(100%); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
 }
 @keyframes sheetCenterScale {
-  from { transform: scale(.92); opacity: 0; filter: blur(4px); }
-  to   { transform: scale(1);   opacity: 1; filter: blur(0); }
+  from { transform: scale(.94); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
 }
+/* Содержимое bottom-sheet: проявляется с задержкой (без blur) */
 @keyframes sheetContentFade {
-  from { opacity: 0; filter: blur(4px); }
-  to   { opacity: 1; filter: blur(0); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
+.overlay.show {
+  display: flex;
+  animation: overlayFadeIn .4s ease-out;
+}
 
-
-/* Bottom-sheet: выезд снизу + размытие содержимого */
+/* Bottom-sheet (lessonModal, logoutModal, updateModal, deleteLessonModal): выезд снизу */
 .overlay:not(.center-modal).show .sheet {
-  animation: sheetSlideUp .45s cubic-bezier(.22,.61,.36,1);
-}
-.overlay:not(.center-modal).show .sheet > * {
-  animation: sheetContentFade .45s ease-out;
+  animation: sheetSlideUp .4s cubic-bezier(.22,.61,.36,1) both;
 }
 
-/* Center-modal: scale + размытие */
+/* Center-modal (password, staffSelect, assign, deleteEntity, recovery, resetCode, splashCrop): scale */
 .overlay.center-modal.show .sheet {
-  animation: sheetCenterScale .4s cubic-bezier(.22,.61,.36,1);
+  animation: sheetCenterScale .35s cubic-bezier(.22,.61,.36,1) both;
+}
+
+/* Содержимое bottom-sheet: проявляется медленнее (задержка + ease-in),
+   чтобы текст стал читаемым ближе к концу выезда. Без blur. */
+#lessonModal.show .sheet > * {
+  animation: sheetContentFade .5s ease-in .1s both;
 }
     
   </style>
