@@ -1298,12 +1298,12 @@
           <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">Включите, чтобы получать уведомления о назначенных задачах.</div>
           <div id="ownerSplashBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
               <div style="font-size:14px; padding:4px 0 8px 0;">🖼️ Сплеш-скрин</div>
-              <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div style="display:flex; gap:12px; align-items:stretch;">
                 <div style="flex-shrink:0; width:60px; height:130px; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--input-bg);">
                   <img id="splashPreviewImg" src="icons/splash.png" alt="Сплеш" style="width:100%; height:100%; object-fit:cover; display:block;" />
                 </div>
-                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0; padding-top: 16px;">
-                  <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Оно обрежется по центру.<br>Изображение можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
+                <div style="flex:1; display:flex; flex-direction:column; gap:6px; min-width:0;">
+                  <div class="empty" style="font-size:11px; padding:0; text-align:left;">Загрузите своё изображение.<br>Его можно перемещать и менять масштаб.<br>Ваш измененный сплеш будет виден после первого запуска приложения.</div>
                   <input type="file" id="splashFileInput" accept="image/*" style="display:none;" />
                   <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:auto;">
                     <button class="btn small ghost" id="splashResetBtn" type="button" style="border-radius: 8px;">Сбросить</button>
@@ -1312,7 +1312,6 @@
                 </div>
               </div>
             </div>
-          
           <div id="ownerReminderBlock" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
             <div style="font-size:14px; padding:4px 0 8px 0;">⏰ Напоминания о тренировках</div>
             <div class="reminder-seg" id="reminderSeg">
