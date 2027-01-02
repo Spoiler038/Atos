@@ -1050,41 +1050,47 @@
     #viewSettings { padding: 0 8px; }
     #viewAdmin .card:last-child { margin-bottom: 0; }
 
-/* ===== Поля даты/времени: светлый текст и иконки ===== */
+/* ===== Поля даты/времени: светлые иконки (mask, работает и на Android) ===== */
 .field input[type="date"],
 .field input[type="time"],
 .row input[type="date"],
 .row input[type="time"] {
   color-scheme: dark;
   color: var(--text);
-  -webkit-text-fill-color: var(--text);   /* Android WebView: текст внутри date/time */
+  -webkit-text-fill-color: var(--text);
   caret-color: var(--text);
+  position: relative;
 }
 
-/* Иконка календаря/часов — светлая (инверсия тёмной) */
+/* Скрываем нативную иконку и рисуем свою через mask (цвет --muted) */
 .field input[type="date"]::-webkit-calendar-picker-indicator,
 .field input[type="time"]::-webkit-calendar-picker-indicator,
 .row input[type="date"]::-webkit-calendar-picker-indicator,
 .row input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) brightness(1.2) opacity(.85);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background-color: var(--muted);
+  border: none;
+  opacity: .85;
   cursor: pointer;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
 }
 
-/* Внутренние части (Chromium): день/месяц/год/часы/минуты — светлые */
-.field input[type="date"]::-webkit-datetime-edit,
-.field input[type="time"]::-webkit-datetime-edit,
-.field input[type="date"]::-webkit-datetime-edit-fields-wrapper,
-.field input[type="time"]::-webkit-datetime-edit-fields-wrapper,
-.field input[type="date"]::-webkit-datetime-edit-text,
-.field input[type="time"]::-webkit-datetime-edit-text,
-.field input[type="date"]::-webkit-datetime-edit-year-field,
-.field input[type="date"]::-webkit-datetime-edit-month-field,
-.field input[type="date"]::-webkit-datetime-edit-day-field,
-.field input[type="time"]::-webkit-datetime-edit-hour-field,
-.field input[type="time"]::-webkit-datetime-edit-minute-field,
-.field input[type="time"]::-webkit-datetime-edit-ampm-field {
-  color: var(--text);
-  -webkit-text-fill-color: var(--text);
+.field input[type="date"]::-webkit-calendar-picker-indicator {
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 8v10H5V10h14z'/></svg>");
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 8v10H5V10h14z'/></svg>");
+}
+
+.field input[type="time"]::-webkit-calendar-picker-indicator {
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'/></svg>");
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'/></svg>");
 }
   </style>
 </head>
