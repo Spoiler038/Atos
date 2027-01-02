@@ -1253,12 +1253,12 @@
         <div class="card">
           <h2>Сотрудники</h2>
           <div class="row" style="flex-direction: column;">
-            <input id="newStaff" placeholder="Имя сотрудника" />
+            <input id="newStaff" placeholder="Имя сотрудника" autocomplete="off" />
             <div class="empty" style="font-size: 11px; padding: 8px 0 0 0; text-align: left;">
               Новый сотрудник создается с ролью «Сотрудник».<br>
               Роль можно изменить нажатием на неё в списке ниже.
             </div>
-            <input id="newStaffPass" placeholder="Пароль (необязательно)" />
+            <input id="newStaffPass" placeholder="Пароль (необязательно)" autocomplete="off" />
             <button class="btn small" id="addStaffBtn" style="margin-top: 4px;">Добавить</button>
           </div>
           <div id="staffAdminList"></div>
@@ -1267,7 +1267,7 @@
         <div class="card">
           <h2>Лошади</h2>
           <div class="row">
-            <input id="newHorse" placeholder="Кличка" />
+            <input id="newHorse" placeholder="Кличка" autocomplete="off" />
             <button class="btn small" id="addHorseBtn">Добавить</button>
           </div>
           <div id="horseAdminList"></div>
@@ -1280,7 +1280,7 @@
             <button data-phase="post">После</button>
           </div>
           <div class="row">
-            <input id="newManip" placeholder="Название манипуляции" />
+            <input id="newManip" placeholder="Название манипуляции" autocomplete="off" />
             <button class="btn small" id="addManipBtn">Добавить</button>
           </div>
           <div id="manipAdminList"></div>
@@ -1413,11 +1413,11 @@
 </div>
       <div class="field">
         <label>Ученик</label>
-        <input type="text" id="lessonStudent" placeholder="Имя ученика" />
+        <input type="text" id="lessonStudent" placeholder="Имя ученика" autocomplete="off" />
       </div>
       <div class="field">
         <label>Длительность, мин</label>
-        <input type="number" id="lessonDuration" value="60" min="30" step="15" />
+        <input type="number" id="lessonDuration" value="60" autocomplete="off" />
       </div>
       <div class="sheet-actions">
         <button class="btn ghost" id="lessonCancel">Отмена</button>
