@@ -1140,7 +1140,20 @@
 #lessonModal.show .sheet > * {
   animation: sheetContentFade .5s ease-in .1s both;
 }
-    
+
+    /* Строки выбора сотрудника — без анимации нажатия (buttonPop) и без opacity-эффекта */
+#staffSelectModal .btn:active,
+#staffSelectModal button:active {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* Если нужно — только визуальная подсветка нажатия (без пульсации) */
+#staffSelectModal .btn:active,
+#staffSelectModal button:active {
+  background: var(--panel-2) !important;
+}
   </style>
 </head>
 <body>
