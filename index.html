@@ -1130,6 +1130,10 @@
 .overlay.center-modal.show .sheet {
   animation: sheetCenterScale .35s cubic-bezier(.22,.61,.36,1) both;
 }
+/* Дочерние элементы center-modal НЕ анимируем — они наследуют opacity от .sheet */
+.overlay.center-modal.show .sheet > * {
+  animation: none;
+}
 
 /* Содержимое bottom-sheet: проявляется медленнее (задержка + ease-in),
    чтобы текст стал читаемым ближе к концу выезда. Без blur. */
