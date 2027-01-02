@@ -2464,19 +2464,47 @@ async function loadSplashPreview() {
 async function applySplashFromServer() {
   try {
     const { data, error } = await gasCall({ action: 'get_splash_url' }, 5000);
-    if (error || !data || !data.url) return;
+    if (error) return;
 
-    const url = data.url;
-    const prev = localStorage.getItem('horse_crm_splash_url') || '';
-    localStorage.setItem('horse_crm_splash_url', url);
+    const serverUrl = (data && data.url) ? String(data.url).trim() : '';
+    const localUrl = localStorage.getItem('horse_crm_splash_url') || '';
 
-    // #splashPhoto не трогаем — на этом запуске показываем то, что уже в кеше SW
-    // (GitHub-версию или закешированную Cloudinary-версию с прошлого раза).
-    // Новый URL попадёт в кеш через UPDATE_SPLASH и покажется при следующем запуске.
+    if (!serverUrl) {
+      // В таблице URL нет → сплеш должен быть стандартным.
+      // Если локально ещё кастомный — сбрасываем.
+      if (localUrl) {
+        localStorage.removeItem('horse_crm_splash_url');
+        const splashPhoto = document.getElementById('splashPhoto');
+        if (splashPhoto) {
+          splashPhoto.src = 'icons/splash.png';
+          if (splashPhoto.complete && splashPhoto.naturalWidth > 0) showSplashPhoto();
+          else splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ action: 'RESET_SPLASH' });
+        }
+        // Превью в настройках — тоже на стандартный
+        const preview = document.getElementById('splashPreviewImg');
+        if (preview) preview.src = 'icons/splash.png';
+      }
+      return;
+    }
 
-    // SW обновляем только если URL изменился (не дёргаем кеш зря)
-    if (prev !== url && navigator.serviceWorker && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url });
+    // serverUrl есть — применяем
+    localStorage.setItem('horse_crm_splash_url', serverUrl);
+
+    const splashPhoto = document.getElementById('splashPhoto');
+    if (splashPhoto && splashPhoto.src !== serverUrl) {
+      splashPhoto.src = serverUrl;
+      if (splashPhoto.complete && splashPhoto.naturalWidth > 0) {
+        showSplashPhoto();
+      } else {
+        splashPhoto.addEventListener('load', showSplashPhoto, { once: true });
+      }
+    }
+
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ action: 'UPDATE_SPLASH', url: serverUrl });
     }
   } catch (e) {
     console.warn('applySplashFromServer:', e);
